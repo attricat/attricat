@@ -315,6 +315,9 @@ pub struct MailConfig {
 pub struct ExtensionsConfig {
     pub official_registry: GitHubRepository,
     pub policy: ExtensionPolicy,
+    /// `INSTALL_DEFAULT_EXTENSIONS`: whether every workspace is given the
+    /// default extensions from the official registry.
+    pub install_defaults: bool,
     /// Development only: solution packs install locally built extensions
     /// from this directory. Requires `ATTRICAT_DEVTOOLS`.
     pub local_extensions_dir: Option<String>,
@@ -599,6 +602,7 @@ impl Config {
                     source.var("EXTENSIONS_MODE"),
                     source.var("EXTENSION_DENYLIST"),
                 )?,
+                install_defaults: source.boolean("INSTALL_DEFAULT_EXTENSIONS", true)?,
                 local_extensions_dir,
                 solution_pack_catalog_dir: source.owned("SOLUTION_PACK_CATALOG_DIR"),
                 local_packs_dir,

@@ -339,7 +339,11 @@ impl wit::blueprint_records::Host for OperationState {
     }
 
     async fn write(&mut self, request: String) -> Result<String, String> {
-        let write: BlueprintRecordWrite = parse_host_request(&request, "record write")?;
+        if request.len() > MAX_RECORD_WRITE_JSON_BYTES {
+            return Err("record write exceeds host JSON limit".into());
+        }
+        let write: BlueprintRecordWrite =
+            serde_json::from_str(&request).map_err(|_| "invalid record write".to_owned())?;
         require_operation_batch_key(&write.batch_key, &self.batch_key)?;
         let scope = load_blueprint_scope(&self.repository, self.run_id).await?;
         let mut host = self.host();

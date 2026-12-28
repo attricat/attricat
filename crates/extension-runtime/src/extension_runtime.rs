@@ -127,6 +127,8 @@ const MAX_HOST_JSON_BYTES: usize = 64 * 1024;
 /// Bounds JSON the host answers an extension with, which can carry a whole
 /// blueprint revision.
 const MAX_HOST_RESPONSE_JSON_BYTES: usize = 1024 * 1024;
+/// The largest `blueprint-records.write` request, for 50 rows with long texts.
+const MAX_RECORD_WRITE_JSON_BYTES: usize = 1024 * 1024;
 const MAX_CACHED_COMPONENTS: usize = 64;
 const MAX_WRITE_VALUES: usize = 100;
 /// Values one connector upsert row may write.
@@ -627,6 +629,12 @@ fn limit_invocation_time<T: 'static>(
 }
 
 const MAX_ARTIFACT_CHUNK_BYTES: usize = 64 * 1024;
+/// The largest part of an input one `read-range` answers.
+const MAX_ARTIFACT_RANGE_BYTES: usize = 4 * 1024 * 1024;
+/// Chunks one batch may append to an output.
+const MAX_OUTPUT_CHUNKS_PER_BATCH: u32 = 64;
+/// Sets a batch's key apart from the number of a further chunk of that batch.
+const OUTPUT_CHUNK_SEPARATOR: char = '/';
 
 pub struct InputArtifactStream {
     artifact: ExtensionOperationArtifact,
@@ -1076,8 +1084,9 @@ mod tests {
     use uuid::Uuid;
 
     use super::{
-        MAX_ARTIFACT_CHUNK_BYTES, NETWORK_RATE_LIMIT, allow_network_request, parse_bounded_json,
-        require_operation_batch_key, to_configuration_scope, transfer_url, valid_secret_name, wit,
+        MAX_ARTIFACT_CHUNK_BYTES, NETWORK_RATE_LIMIT, allow_network_request, output_batch_key,
+        parse_bounded_json, require_operation_batch_key, to_configuration_scope, transfer_url,
+        valid_secret_name, wit,
     };
 
     /// The smallest valid component: the component-model binary header.
@@ -1190,6 +1199,11 @@ mod tests {
         assert!(require_operation_batch_key("run:1", "run:0").is_err());
         assert!(require_operation_batch_key("other:0", "run:0").is_err());
         assert!(require_operation_batch_key("", "").is_err());
+        assert_eq!(output_batch_key("run:0"), Ok("run:0"));
+        assert_eq!(output_batch_key("run:0/63"), Ok("run:0"));
+        for key in ["run:0/", "run:0/0", "run:0/64", "run:0/01", "run:0/1/2"] {
+            assert!(output_batch_key(key).is_err(), "{key}");
+        }
     }
 
     #[test]

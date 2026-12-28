@@ -11,7 +11,11 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BlueprintWithAttributes, RecordItem } from '../records/api';
+import type {
+  BlueprintWithAttributes,
+  RecordItem,
+  RecordSearchScope,
+} from '../records/api';
 import { DeleteRecordDialog } from '../records/components/DeleteRecordDialog';
 import { DeleteRecordsDialog } from '../records/components/DeleteRecordsDialog';
 import { useRecordBlueprintRevision } from '../records/useRecordPreviewData';
@@ -24,10 +28,8 @@ import { ExplorerSortContext } from './explorerSortContext';
 import { recordIdsQuery } from './querySyntax';
 import { RecordActionsMenu } from './RecordActionsMenu';
 import { useRelationshipPickerSession } from './relationshipPickerSession';
-import {
-  ExplorerBulkExtensionActions,
-  ExplorerExtensionActions,
-} from './ExplorerExtensionActions';
+import { explorerBulkActionSurface } from './explorerActionSurfaces';
+import { ExplorerBulkExtensionActions } from './ExplorerExtensionActions';
 import { ExplorerResultsToolbar } from './ExplorerResultsToolbar';
 import type { ActionMenuPosition, OpenRecordPanel } from './ExplorerTableCells';
 import type { AttributeFilterDraft } from './attributeFilterValues';
@@ -36,7 +38,7 @@ import { SendSelectedToAgentDialog } from './SendSelectedToAgentDialog';
 import { useRecordPublicationActions } from './useRecordPublicationActions';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import type { ExplorerSelection } from './useExplorerSelection';
-import { useExplorerPaletteSurfaces } from './useExplorerPaletteSurfaces';
+import { useExplorerSelectionPalette } from './useExplorerPaletteSurfaces';
 import { useExplorerResultColumns } from './useExplorerResultColumns';
 import { VirtualizedExplorerTable } from './VirtualizedExplorerTable';
 import { lexiconText } from '../lexicon/lexicon';
@@ -249,12 +251,21 @@ export const ExplorerResultsTable = ({
 
   // Field notes are asked for the loaded rows, in display order.
   const itemIds = items.map((item) => item.id);
-  useExplorerPaletteSurfaces({
-    blueprint: blueprint.blueprint,
-    contextId: publicationContextId,
-    enabled: showExplorerActions,
-    selectedItems: selection.selectedItems,
-  });
+  // No version: the selection may span revisions.
+  const selectionScope: RecordSearchScope = {
+    blueprint: blueprint.blueprint.code,
+    contextCode: publicationContextCode,
+    query: recordIdsQuery(selection.selectedItems.map((record) => record.id)),
+  };
+  const selectionSurface = showExplorerActions
+    ? explorerBulkActionSurface(
+        blueprint.blueprint,
+        publicationContextId,
+        selection.selectedItems,
+        selectionScope,
+      )
+    : undefined;
+  useExplorerSelectionPalette(selectionSurface);
   return (
     <ExplorerFieldNotesProvider
       blueprintCode={blueprint.blueprint.code}
@@ -289,34 +300,13 @@ export const ExplorerResultsTable = ({
                   )
               : undefined
           }
-          selectionExportScope={{
-            blueprint: blueprint.blueprint.code,
-            contextCode: publicationContextCode,
-            // No version: the selection may span revisions.
-            query: recordIdsQuery(
-              selection.selectedItems.map((record) => record.id),
-            ),
-          }}
+          selectionExportScope={selectionScope}
           onOpenColumnPreferences={() => {
             setColumnPreferencesLoaded(true);
             setColumnPreferencesOpen(true);
           }}
-          extensionActions={
-            showExplorerActions && (
-              <ExplorerExtensionActions
-                blueprint={blueprint.blueprint}
-                contextId={publicationContextId}
-              />
-            )
-          }
           selectionExtensionActions={
-            showExplorerActions && (
-              <ExplorerBulkExtensionActions
-                blueprint={blueprint.blueprint}
-                contextId={publicationContextId}
-                selectedItems={selection.selectedItems}
-              />
-            )
+            <ExplorerBulkExtensionActions surface={selectionSurface} />
           }
         />
         <ExplorerSortContext value={sort}>

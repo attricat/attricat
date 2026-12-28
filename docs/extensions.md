@@ -278,6 +278,27 @@ request/correlation IDs, and bounded diagnostic codes may be recorded; secrets,
 credentials, raw packages, and payload bodies may not. SQL migrations remain
 declarative and contain no behavior.
 
+### Default extensions
+
+The API gives every workspace the extensions in `DEFAULT_EXTENSIONS`
+(`crates/repository/src/default_extensions.rs`), currently the CSV import and
+export (`attricat-connector-csv`). A worker looks for workspaces that have not
+had one yet every 30 seconds, installs the newest release in the listed version
+range from `EXTENSION_OFFICIAL_REGISTRY`, grants what it requires and enables it.
+The code lists every permission such a release may require; a release that
+requires another one is not installed, so an extension cannot widen its own
+access by publishing.
+
+Each workspace gets an extension once, recorded in
+`workspace_default_extensions`. Afterwards it belongs to the workspace's
+administrators, and a disabled or removed one is not brought back. An older
+release that is enabled is upgraded and granted what the new release needs; one
+that is disabled is left alone. A workspace whose
+[allowlist](#extension-allowlist) excludes the extension gets it only once the
+operator allows it. Set `INSTALL_DEFAULT_EXTENSIONS=false` to install nothing, for
+example in a deployment that cannot reach GitHub. An unavailable registry is
+logged and tried again after 15 minutes.
+
 ### Extension allowlist
 
 A deployment operator can give a workspace an extension allowlist through the
@@ -747,7 +768,9 @@ freeze the source or coordinate updates for the duration of the run.
 `artifacts.append-output(name, media-type, batch-key, bytes)` accepts 1–65536
 bytes per batch and stores an immutable, SHA-256-checked object segment under
 the current run and batch key. Replaying the same bytes is a no-op; a changed
-payload is rejected. `finalize-output(name)` assembles bounded segments into a
+payload is rejected. From host ABI 1.9 one batch may append up to 64 segments to an
+output: the first under the batch key, and the following ones under the batch key
+with `/1` to `/63` added, in order. `finalize-output(name)` assembles bounded segments into a
 checksummed, immutable S3-backed output. The host retains segments across
 worker restarts and enforces 1 GiB per output, 2 GiB per run and 8 GiB per
 workspace. A finalized output is not downloadable until its run completes.
@@ -928,7 +951,7 @@ needs the blueprint `view` it belongs to; see
 | --- | --- | --- |
 | `{"command": "<id>"}` | `client.commands` and a `server.commands` entry | Calls the command with the [action context](#action-context); the command endpoint refuses any other command for this action. |
 | `{"dialog": "<id>"}` | `client.action_dialog` and a `dialog` contribution | Opens that dialog with the action context. |
-| `{"operation": {"id", "input"}}` | `client.operations.start` and an interactive operation | Starts the operation for the action's records with the manifest's `input`, validated against the operation's `request_schema`. The run start endpoint accepts exactly that operation and input from this action. Not allowed at `explorer_action`, which names no records. |
+| `{"operation": {"id", "input"}}` | `client.operations.start` and an interactive operation | Starts the operation for the action's records with the manifest's `input`, validated against the operation's `request_schema`. The run start endpoint accepts exactly that operation and input from this action. At `explorer_action`, which names no records, only a [blueprint or search operation](#blueprint-scoped-runs-and-file-input). |
 
 Optional fields:
 
@@ -968,7 +991,16 @@ names an extension cell.
 | `table` | `explorer_row_action`, `explorer_bulk_action`, `explorer_action` |
 
 Manifest validation refuses a contribution at one of these outlets without
-`view` or with the other view, and `view` at any other outlet. Navigation,
+`view` or with the other view, and `view` at any other outlet.
+
+An `explorer_action` or `explorer_bulk_action` that suits any blueprint, such as
+an import or export, may set `"placement": "every_blueprint"` next to
+`"view": "table"`. It then appears on every blueprint without being listed,
+after the listed actions; a view may still list it to choose its position. Its
+`when` conditions and the user's permissions apply as usual. Manifest validation
+refuses `placement` anywhere else.
+
+Navigation,
 routes, panels, publish checks, export mapping, audit and data-health panels,
 field-note actions (`record_attribute_action`), cells and attribute editors
 are unchanged: they are shared by every blueprint or already named explicitly.
@@ -1083,14 +1115,16 @@ would offer for them:
 - the action's outlet is `record_action`, `record_header_action` or
   `explorer_row_action` and there is one record, or it is
   `explorer_bulk_action`;
-- a view of the records' blueprint revision lists it;
+- a view of the records' blueprint revision lists it, or it is placed on every
+  blueprint;
 - its `when` holds for every record. The host knows each record's blueprint,
   system tags and whether the user may change it, so here every condition is
   judged.
 
-Toolbar actions (`explorer_action`) and field-note badge actions
-(`record_attribute_action`) are never offered: the first names no records and
-the second needs the badge's field. A dialog action and an operation action
+Toolbar actions (`explorer_action`), actions that run a search operation, and
+field-note badge actions
+(`record_attribute_action`) are never offered: the first names no records, the
+second runs on what a person searched for, and the third needs the badge's field. A dialog action and an operation action
 that `accepts` a file are listed as not runnable, so the agent can tell the
 user where to find them. Field-note action states are not consulted.
 
@@ -1413,10 +1447,17 @@ and `artifacts.read`. The host picks the file and posts it to
 `/extensions/{id}/{contribution_id}/input-uploads`, which detects the type from the
 content (`detect_input_mime`; text is named by its extension, because browsers
 disagree on what they declare) and stores it bound to the caller and the extension,
-`ready` at once with no processing jobs, since nothing displays or searches it. Only
+`ready` at once with no processing jobs, since nothing displays or searches it. A
+dialog that declares `accepts` asks for the file itself with
+[`attricat.files.pick`](#client-api) and passes its ID to `operations.start`. A run
+does not use the file up, so one upload can serve a check and then an import. Only
 that user can pass it as `input_file_id` for that extension within
 `EXTENSION_INPUT_UPLOAD_LIFETIME_SECONDS`. The file lifecycle then keeps the object
 while a pending run's input artifact needs it.
+
+`artifacts.read-range(handle, offset, max-bytes)` (host ABI 1.9) reads up to 4 MiB
+of an input from any offset, so a batch continues where the last one stopped.
+`artifacts.read` only moves forward from the start, at most 64 KiB at a time.
 
 #### Importing records in bulk (attricat:host 1.9)
 
@@ -1438,7 +1479,7 @@ acts as the run's initiator with their current access, and needs `attricat.read`
   label, so it is refused past 50,000 target records; use keys there, and resolve
   each distinct text once.
 - `write({batch_key, dry_run, update_key, rows})` creates or updates 1-50 records,
-  with at most 1,000 values, in one transaction through the record batch path, so
+  with at most 1,000 values and 1 MiB of JSON, in one transaction through the record batch path, so
   rows get the validation, rules and limits of any other write. `update_key` names
   a unique key of any number of attributes; a row whose key matches a record updates
   it. A row's `values` and `links` name attributes and contexts by code.
@@ -2501,10 +2542,9 @@ contextual actions—not an application-wide navigation tree.
   read-only and cannot invoke extension commands.
 
 - **`explorer_action`** (`action`, requiring `client.explorer_action`) adds
-  items behind the **Extension actions** button in the Explorer result toolbar
-  when results are scoped to one blueprint revision; the button appears when
-  any extension declares one. Its context names the revision and no records; it
-  does not expose search filters, selections, or record rows.
+  items to the Explorer page's **Actions** menu when it shows one blueprint,
+  including one without records. Its context names the revision and no records;
+  it does not expose search filters, selections, or record rows.
 
 - **`explorer_bulk_action`** (`action`, requiring
   `client.explorer_bulk_action`) adds items to the selection's **Actions** menu
@@ -2525,7 +2565,8 @@ contextual actions—not an application-wide navigation tree.
 navigation. Key presses inside the sandboxed frame never reach the host, so a
 dialog frame should call `attricat.dialog.close()` on Escape. Closing it
   before starting a run creates nothing; closing it afterwards does not cancel
-  the run.
+  the run. A dialog may declare `accepts`, as an operation action does, to ask
+  for a file with `attricat.files.pick()`.
 
 - **`export_mapping`** (`panel`, requiring `client.export_mapping`) appears in
   the export status section of the extension's own management page, once per
@@ -2650,6 +2691,19 @@ passes that same object to `mount`. It may use only granted operations:
   read the chosen record, call
   `attricat.request('/api/records/' + record_id)` (needs `attricat.read`).
   Values resolved in a context are not available through `request` yet.
+- `attricat.files.pick()` requires `client.files.upload` and is available only
+  in an action dialog that declares `accepts` (host ABI 1.9). The host opens the
+  browser's file chooser for those media types, uploads the file and resolves to
+  `{ id, name, byte_size }`, or `null` when the person cancels. The dialog never
+  sees the content; pass `id` to `operations.start` as `input_file_id` within an
+  hour for a run to read it. If the upload fails the host tells the person why
+  and the call rejects. Browsers open the chooser only after a click or key
+  press, so call it from one.
+- `attricat.errors.describe({ errors: [{ code, message, details? }] })` needs no
+  capability (host ABI 1.9). It answers `{ texts }`: the text Attricat shows for
+  each API error in the viewer's language, or its `message` when the code is not
+  one of Attricat's. Use it for the rejections a run collected from
+  `blueprint-records.write`. At most 1,000 errors per call.
 - `attricat.blueprints.pick({ title? })` requires `client.blueprints.pick`
   (host ABI 1.6) and works in frames and native UI alike. Attricat opens its
   own blueprint picker, offering only published, unarchived blueprints whose
@@ -2692,7 +2746,14 @@ passes that same object to `mount`. It may use only granted operations:
   `client.operations.start` and is available only in an action dialog. The host
   supplies the records of the action that opened it; the frame cannot
   name records, a workspace, a release, or a user. `idempotency_key` is 1–64
-  visible ASCII characters. It resolves to `{ run_id }`.
+  visible ASCII characters. It resolves to `{ run_id }`. Three more options came
+  with host ABI 1.9: `input_file_id` is a file from `files.pick`; `search: true`
+  runs a [search operation](#exporting-a-whole-search-attricathost-19) on the
+  search the dialog was opened for, or on the selected records when it was
+  opened from a selection, and the frame never sees that search; and
+  `announce: false` leaves out the host's own notifications about the run, for a
+  dialog that shows its progress and outcome itself. When a start is refused, the
+  host tells the person why and the call rejects.
 - `attricat.operations.list()`, `attricat.operations.get({ run_id })`, and
   `attricat.operations.download({ run_id, artifact_id })` require
   `client.operations.read`; `attricat.operations.cancel({ run_id })` requires

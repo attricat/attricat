@@ -10,6 +10,9 @@ import { RouterMenuItem } from '../../components/RouterLink';
 import { BlueprintIcon } from '../../components/systemIcons';
 import { accessTargetKinds, capabilities } from '../auth/capabilities';
 import { useCanOn } from '../auth/useCan';
+import type { PaletteSurface } from '../extensions/actionPaletteStore';
+import { ActionMenuCloseContext } from '../extensions/actions';
+import { ExtensionActionMenuItems } from '../extensions/ExtensionActions';
 import { lexiconText } from '../lexicon/lexicon';
 import type { RecordSearchScope } from '../records/api';
 import { ExportRecordsMenuItem } from '../record-imports/ExportRecordsMenuItem';
@@ -30,12 +33,15 @@ export const ExplorerActionsMenu = ({
   blueprint,
   canImport,
   exportScope,
+  extensionSurface,
 }: {
   blueprint: { id: string; code: string; name: string };
   /** Whether the person may create and update records. */
   canImport: boolean;
   /** The current search, which an export lists; absent while it cannot run. */
   exportScope?: RecordSearchScope;
+  /** Where extensions' actions for the blueprint are offered. */
+  extensionSurface?: PaletteSurface;
 }) => {
   const { t } = useTranslation();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -67,6 +73,11 @@ export const ExplorerActionsMenu = ({
         )}
         {exportScope && (
           <ExportRecordsMenuItem onDone={close} scope={exportScope} />
+        )}
+        {extensionSurface && (
+          <ActionMenuCloseContext value={close}>
+            <ExtensionActionMenuItems {...extensionSurface} />
+          </ActionMenuCloseContext>
         )}
         {canAddField && (
           <ActionMenuItem

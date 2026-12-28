@@ -1,55 +1,12 @@
-import { useTranslation } from 'react-i18next';
-import type { BlueprintWithAttributes, RecordItem } from '../records/api';
-import {
-  ExtensionActionMenuItems,
-  ExtensionActionsMenuButton,
-} from '../extensions/ExtensionActions';
-import {
-  explorerActionSurface,
-  explorerBulkActionSurface,
-} from './explorerActionSurfaces';
-
-type Blueprint = BlueprintWithAttributes['blueprint'];
+import { ExtensionActionMenuItems } from '../extensions/ExtensionActions';
+import type { PaletteSurface } from '../extensions/actionPaletteStore';
 
 /**
- * Revision-scoped Explorer actions behind one toolbar button, which appears
- * once an extension contributes any. They name no rows.
- */
-export const ExplorerExtensionActions = ({
-  blueprint,
-  contextId,
-}: {
-  blueprint: Blueprint;
-  /** The Explorer's value-resolution context, when one is selected. */
-  contextId: string | undefined;
-}) => {
-  const { t } = useTranslation();
-  return (
-    <ExtensionActionsMenuButton
-      label={t('explorer.extensionToolbarActions')}
-      {...explorerActionSurface(blueprint, contextId)}
-    />
-  );
-};
-
-/**
- * Selection-scoped bulk actions as items of the selection's actions menu,
- * for a selection from the shown revision.
+ * Selection-scoped bulk actions as items of the selection's actions menu.
+ * `surface` is undefined unless all of the selection is from one revision.
  */
 export const ExplorerBulkExtensionActions = ({
-  blueprint,
-  contextId,
-  selectedItems,
+  surface,
 }: {
-  blueprint: Blueprint;
-  /** The Explorer's value-resolution context, when one is selected. */
-  contextId: string | undefined;
-  selectedItems: RecordItem[];
-}) => {
-  const surface = explorerBulkActionSurface(
-    blueprint,
-    contextId,
-    selectedItems,
-  );
-  return surface ? <ExtensionActionMenuItems {...surface} /> : null;
-};
+  surface: PaletteSurface | undefined;
+}) => (surface ? <ExtensionActionMenuItems {...surface} /> : null);

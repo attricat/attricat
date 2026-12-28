@@ -274,6 +274,7 @@ With the Responses API, Attricat asks the provider not to store anything. With `
 | Variable | Default | Description |
 | --- | --- | --- |
 | `EXTENSION_OFFICIAL_REGISTRY` | `attricat/attricat-extensions` | GitHub `owner/repository` used as every workspace's built-in extension registry. |
+| `INSTALL_DEFAULT_EXTENSIONS` | `true` | Whether every workspace gets Attricat's own default extensions, such as CSV import and export, from the official registry. `false` installs none and leaves installed ones as they are. |
 | `EXTENSIONS_MODE` | `enabled` | Emergency switch. Set `disabled` to stop all extension execution, artifact delivery, commands, storage, host calls, and event delivery across the deployment. Installations and grants are left unchanged. Any other value stops startup. A change takes effect when the API restarts. |
 | `EXTENSION_DENYLIST` | Empty | Comma-separated list of extension IDs (`acme.inventory`) or exact releases (`acme.inventory@<release-uuid>`) to block. Read at startup and checked on every runtime call. |
 | `EXTENSION_PUBLIC_FILE_BASE_URL` | On `ATTRICAT_WEB_URL` | Externally reachable base URL of the public file links extensions issue, ending in `/api/public/extension-files/`, for example `https://attricat.example.com/api/public/extension-files/`. Marketplaces fetch listing images from it. It must be an HTTP(S) URL ending in `/`. Unset, extensions cannot issue file links. |

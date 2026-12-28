@@ -154,7 +154,7 @@ Menu **Akcje** działa na zaznaczeniu:
 
 ## Akcje i wykonania rozszerzeń
 
-Rozszerzenie może udostępnić akcję, na przykład generowanie dokumentów, w podglądzie rekordu, w menu wiersza lub dla bieżącego zaznaczenia. Takie akcje zawsze używają zapisanych danych. Jeśli w tej samej karcie przeglądarki masz niezapisane zmiany zaznaczonego rekordu, okno akcji o tym informuje i prowadzi do edytora, abyś mógł je najpierw zapisać.
+Rozszerzenie może udostępnić akcję, na przykład generowanie dokumentów, w podglądzie rekordu, w menu wiersza, w menu **Akcje** lub dla bieżącego zaznaczenia. Takie akcje zawsze używają zapisanych danych. Jeśli w tej samej karcie przeglądarki masz niezapisane zmiany zaznaczonego rekordu, okno akcji o tym informuje i prowadzi do edytora, abyś mógł je najpierw zapisać.
 
 Wykonanie akcji tworzy zadanie działające w tle. Możesz zamknąć okno lub opuścić stronę; wykonanie trwa dalej, a po jego zakończeniu zobaczysz powiadomienie. Otwórz **Profil → Wykonania rozszerzeń**, aby śledzić swoje wykonania, anulować trwające i pobrać ich wyniki. Status pokazuje, czy wykonanie się zakończyło; rozszerzenie osobno podaje, ile rekordów przetworzono pomyślnie, ile się nie udało, a ile pominięto.
 

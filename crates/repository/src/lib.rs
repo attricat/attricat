@@ -12,6 +12,7 @@ pub mod attricat_read_service;
 pub mod attricat_service;
 mod blueprint_resolver;
 pub mod constants;
+pub mod default_extensions;
 pub mod extension_installer;
 pub mod file_access;
 mod persistence_rows;

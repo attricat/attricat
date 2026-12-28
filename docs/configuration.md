@@ -89,6 +89,7 @@ or inaccessible configured bucket.
 | `BLUEPRINT_MIGRATION_CONCURRENCY` | `4` | API | Maximum concurrent record attempts within one migration batch; must be between 1 and 64. |
 | `ATTRICAT_API_URL` | `http://127.0.0.1:3000/api` | Vite, CLI | API base URL, including `/api`. The web app's development proxy forwards `/api` to its origin. |
 | `EXTENSION_OFFICIAL_REGISTRY` | `attricat/attricat-extensions` | API | Canonical public GitHub `owner/repository` used as every workspace's immutable official extension source. |
+| `INSTALL_DEFAULT_EXTENSIONS` | `true` | API | Whether every workspace gets Attricat's [default extensions](extensions.md#default-extensions) from the official registry, granted and enabled. `false` installs none and leaves installed ones as they are. |
 | `SOLUTION_PACK_CATALOG_DIR` | Unset (empty catalog) | API | Directory of reviewed solution-pack archives and their `catalog.json`, which the [operator API](api.md#solution-pack-installs) can install into workspaces. Validated at startup; an invalid catalog stops startup. |
 | `SOLUTION_PACK_LOCAL_PACKS_DIR` | Unset | API | Development only; requires `ATTRICAT_DEVTOOLS`, otherwise startup stops. Replaces the official registry's pack list with the `registry.json` in this directory and installs the archives it names from the same directory, so unreleased packs can be tried in the web app. |
 | `SOLUTION_PACK_LOCAL_EXTENSIONS_DIR` | Unset | API | Development only; requires `ATTRICAT_DEVTOOLS`, otherwise startup stops. Solution packs install locally built extensions from this directory. |

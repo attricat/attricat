@@ -37,6 +37,11 @@ impl ExtensionPolicy {
         Ok(Self { disabled, denylist })
     }
 
+    /// Whether this deployment runs extensions at all.
+    pub fn enabled(&self) -> bool {
+        !self.disabled
+    }
+
     pub fn allows(&self, extension_id: &str, release_id: Uuid) -> bool {
         !self.disabled && !self.denylisted(extension_id, release_id)
     }

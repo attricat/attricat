@@ -13,8 +13,8 @@ use std::collections::{BTreeSet, HashSet};
 use attricat_domain::permissions::Permission;
 use attricat_extension_runtime::{ExtensionHook, ExtensionRuntime, ExtensionRuntimeError, Viewer};
 use attricat_repository::extensions::{
-    AGENT_ACTIONS_CAPABILITY, ActionCondition, ActionInvocation, MAX_INTERACTIVE_SELECTION,
-    UiContributionKind, UiOutlet, validate_schema,
+    AGENT_ACTIONS_CAPABILITY, ActionCondition, ActionInvocation, ContributionPlacement,
+    InteractiveScope, MAX_INTERACTIVE_SELECTION, UiContributionKind, UiOutlet, validate_schema,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -245,6 +245,8 @@ fn invocation(contribution: &ClientExtensionContribution) -> (Invokes, Option<&'
                 Some("the extension may not start operations")
             } else if !contribution.accepts.is_empty() {
                 Some("it asks for a file, which only a person can choose in the app")
+            } else if contribution.operation_scope == Some(InteractiveScope::Search) {
+                Some("it runs on a search, which only a person can open in the app")
             } else {
                 None
             },
@@ -274,6 +276,9 @@ async fn offered(
         || !selection.satisfies(contribution.when.as_ref())
     {
         return Ok(false);
+    }
+    if contribution.placement == Some(ContributionPlacement::EveryBlueprint) {
+        return Ok(true);
     }
     repository
         .views_list_contribution(

@@ -95,6 +95,10 @@ interface artifacts {
   open-input: func(artifact-id: string) -> result<input-artifact, string>;
   describe-input: func(handle: borrow<input-artifact>) -> result<input-metadata, string>;
   read: func(handle: borrow<input-artifact>, max-bytes: u32) -> result<list<u8>, string>;
+  /// 1.9: up to 4 MiB of the input from `offset`, so a batch can continue
+  /// where the last one stopped without reading what is before it. Empty at
+  /// the end. The position `read` continues from does not move.
+  read-range: func(handle: borrow<input-artifact>, offset: u64, max-bytes: u32) -> result<list<u8>, string>;
 
   create-output: func(media-type: string) -> result<output-artifact, string>;
   write: func(handle: borrow<output-artifact>, bytes: list<u8>) -> result<_, string>;
@@ -103,6 +107,8 @@ interface artifacts {
 
   // Run-bound staging survives invocations and worker restarts. Each batch key
   // is accepted at most once per output name, with identical bytes on replay.
+  // 1.9: one batch may append up to 64 chunks to an output, in order, by adding
+  // `/1` to `/63` to its batch key for the second and later ones.
   append-output: func(name: string, media-type: string, batch-key: string, bytes: list<u8>) -> result<_, string>;
   finalize-output: func(name: string) -> result<string, string>;
   /// 1.7: makes a completed input artifact of the run, such as a transfer's
@@ -356,7 +362,8 @@ interface deployment {
 /// write many records at once and exports that read a whole search. Every call
 /// acts as the person who started the run, with their current access.
 /// `resolve` and `write` work in a blueprint run, `page` in a search run.
-/// Requests are bounded to 64 KiB of JSON and results to 1 MiB.
+/// Requests are bounded to 64 KiB of JSON, `write` to 1 MiB, and results to
+/// 1 MiB.
 interface blueprint-records {
   /// What an import may fill: the revision's writable attributes with their
   /// names in every workspace language, choices and link targets, the

@@ -32,7 +32,7 @@ use crate::{
     extension_registry::{DiscoveredRelease, GitHubRepository, RegistryError},
     extensions::{
         ActionCondition, ActionConfirmation, ActionInvocation, CellDeclaration,
-        ContributionTranslation, EditorDeclaration, ExtensionPackage,
+        ContributionPlacement, ContributionTranslation, EditorDeclaration, ExtensionPackage,
         MAX_EXTENSION_IDENTIFIER_BYTES, MAX_NATIVE_ARTIFACT_BYTES, Manifest, RenderingMode,
         UiContribution, UiContributionKind, UiOutlet, validate_schema,
     },
@@ -103,6 +103,10 @@ pub(super) struct RuntimeContribution {
     confirm: Option<ActionConfirmation>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     accepts: Vec<String>,
+    /// What the operation an action starts runs on: the selected records, a
+    /// blueprint, or a search.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operation_scope: Option<crate::extensions::InteractiveScope>,
     #[serde(skip_serializing_if = "Option::is_none")]
     icon: Option<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -675,6 +679,7 @@ pub(super) fn runtime_contribution(item: ClientExtensionContribution) -> Runtime
         when: item.when,
         confirm: item.confirm,
         accepts: item.accepts,
+        operation_scope: item.operation_scope,
         icon: item.icon,
         translations: item.translations,
         cell: item.cell,

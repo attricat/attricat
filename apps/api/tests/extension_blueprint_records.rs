@@ -294,7 +294,7 @@ fn records_archive(scope: &str, input: &Value) -> Vec<u8> {
             "interactive": {"version": 1, "scope": scope}
         }]},
         "ui": [{"id": "import", "version": 1, "kind": "action", "outlet": "explorer_action",
-                "view": "table", "title": "Import",
+                "view": "table", "title": "Import", "placement": "every_blueprint",
                 "invoke": {"operation": {"id": "records", "input": input}}}]
     }))
     .unwrap();
@@ -305,12 +305,8 @@ fn records_archive(scope: &str, input: &Value) -> Vec<u8> {
 async fn a_component_reads_what_a_search_found(pool: PgPool) {
     let repository = system(&pool);
     published_blueprint(&repository, CATEGORY).await;
-    let placed = PRODUCT.replacen(
-        "  table:\n    type: table\n",
-        "  table:\n    type: table\n    extensions: [acme.records/import]\n",
-        1,
-    );
-    let product = published_blueprint(&repository, &placed).await;
+    // No view lists the action: its manifest places it on every blueprint.
+    let product = published_blueprint(&repository, PRODUCT).await;
     let (base, server) = start_server(pool.clone()).await;
     let owner = authenticated_client();
     let tools = record_id(&category(&owner, &base, "tools", "Tools").await);
@@ -438,6 +434,21 @@ async fn a_component_reads_what_a_search_found(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(detail.status(), StatusCode::OK);
+
+    // The runtime offers it for the blueprint, and says what it runs on.
+    let runtime: Value = owner
+        .get(format!(
+            "{base}/extensions/runtime?blueprint_id={}&blueprint_version={}",
+            product.0, product.1
+        ))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(runtime["items"][0]["id"], "import", "{runtime}");
+    assert_eq!(runtime["items"][0]["operation_scope"], "search");
 
     // A search operation needs a search.
     let refused = owner

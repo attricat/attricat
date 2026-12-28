@@ -330,6 +330,8 @@ export default async () => {
     // The fake provider in oidc.spec.ts runs on the loopback address over HTTP.
     OIDC_ALLOWED_PRIVATE_HOSTS: '127.0.0.1',
     ATTRICAT_DEVTOOLS: 'true',
+    // Tests install the extensions they need, without reaching the registry.
+    INSTALL_DEFAULT_EXTENSIONS: 'false',
   };
   const api = start('cargo', ['run', '-p', 'api', '--bin', 'api'], apiEnv);
   let fileWorker: ChildProcess | undefined;

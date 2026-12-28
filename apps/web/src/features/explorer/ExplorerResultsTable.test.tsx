@@ -79,10 +79,6 @@ const { outletMount, popoverMount } = vi.hoisted(() => ({
   popoverMount: vi.fn(),
 }));
 vi.mock('../extensions/ExtensionActions', () => ({
-  ExtensionActionsMenuButton: (props: unknown) => {
-    popoverMount(props);
-    return null;
-  },
   ExtensionActionMenuItems: (props: unknown) => {
     popoverMount(props);
     return null;
@@ -279,27 +275,6 @@ describe('ExplorerResultsTable', () => {
       ).toBeGreaterThan(1),
     );
     expect(getRecordsPublications).toHaveBeenCalledTimes(2);
-  });
-
-  it('offers revision-scoped Explorer actions only for single-version results', () => {
-    popoverMount.mockClear();
-    renderTable([item], false, vi.fn(), undefined, true, false);
-    expect(popoverMount).not.toHaveBeenCalled();
-    renderTable([item]);
-    // One toolbar button offers the Explorer's revision-wide actions.
-    expect(popoverMount).toHaveBeenCalledWith({
-      outlet: 'explorer_action',
-      label: 'Extension actions',
-      runtimeScope: {
-        blueprintId: blueprint.blueprint.id,
-        blueprintVersion: blueprint.blueprint.version,
-      },
-      // A revision-wide action names no rows.
-      target: expect.objectContaining({
-        blueprintId: blueprint.blueprint.id,
-        recordIds: [],
-      }),
-    });
   });
 
   it('hides the publication and schema columns by default', () => {

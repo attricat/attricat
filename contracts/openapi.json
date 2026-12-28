@@ -21675,6 +21675,17 @@
               "type": "string"
             }
           },
+          "operation_scope": {
+            "description": "What the operation an action starts runs on: the selected records, a\nblueprint, or a search.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InteractiveScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "icon": {
             "type": [
               "string",
@@ -22003,6 +22014,26 @@
         "additionalProperties": false,
         "required": [
           "message"
+        ]
+      },
+      "InteractiveScope": {
+        "description": "What an interactive run may reach, besides what its initiator may do.",
+        "oneOf": [
+          {
+            "description": "The records selected when the run starts.",
+            "type": "string",
+            "const": "selection"
+          },
+          {
+            "description": "One blueprint revision: the run selects nothing, cannot read records,\nand may only create or upsert records of that revision.",
+            "type": "string",
+            "const": "blueprint"
+          },
+          {
+            "description": "Every record a search found when the run started, of one blueprint.\nThe run only reads them, through `blueprint-records`.",
+            "type": "string",
+            "const": "search"
+          }
         ]
       },
       "ContributionTranslation": {
@@ -24995,26 +25026,6 @@
             "description": "The initiator lost access to the workspace while the run was queued.",
             "type": "string",
             "const": "access_revoked"
-          }
-        ]
-      },
-      "InteractiveScope": {
-        "description": "What an interactive run may reach, besides what its initiator may do.",
-        "oneOf": [
-          {
-            "description": "The records selected when the run starts.",
-            "type": "string",
-            "const": "selection"
-          },
-          {
-            "description": "One blueprint revision: the run selects nothing, cannot read records,\nand may only create or upsert records of that revision.",
-            "type": "string",
-            "const": "blueprint"
-          },
-          {
-            "description": "Every record a search found when the run started, of one blueprint.\nThe run only reads them, through `blueprint-records`.",
-            "type": "string",
-            "const": "search"
           }
         ]
       },

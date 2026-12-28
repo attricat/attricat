@@ -258,9 +258,9 @@ pub(super) async fn start(
         })
         .filter(|operation| operation.interactive.is_some())
         .ok_or_else(|| ApiError::not_found("interactive extension operation"))?;
-    // Only the action itself may take a file; the upload route has already
-    // bound the file to this user and extension.
-    let accepts = if operation_action {
+    // The upload route has already bound the file to this user and extension.
+    // An action that accepts a file always sends one; a dialog may.
+    let accepts = if operation_action || input.input_file_id.is_some() {
         contribution.accepts.clone()
     } else {
         Vec::new()

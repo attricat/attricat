@@ -191,6 +191,60 @@ impl Manifest {
         Ok(())
     }
 
+    /// Whether the extension may take the files a contribution accepts.
+    fn validate_accepted_files(&self, contribution: &UiContribution) -> Result<(), String> {
+        for (capability, purpose) in [
+            (CLIENT_FILES_UPLOAD_CAPABILITY, "to accept a file"),
+            ("artifacts.read", "to read the file it accepts"),
+        ] {
+            if !self
+                .permissions
+                .iter()
+                .chain(&self.optional_permissions)
+                .any(|item| item == capability)
+            {
+                return Err(format!("needs capability '{capability}' {purpose}"));
+            }
+        }
+        if contribution.accepts.len() > MAX_ACTION_ACCEPTED_MEDIA_TYPES
+            || !contribution
+                .accepts
+                .iter()
+                .all(|item| valid_media_type(item))
+        {
+            return Err(format!(
+                "accepts must list 1-{MAX_ACTION_ACCEPTED_MEDIA_TYPES} lowercase media types"
+            ));
+        }
+        Ok(())
+    }
+
+    /// Settings that belong to some contributions only: `placement` to the
+    /// Explorer's toolbar and bulk actions, `accepts` to actions and dialogs.
+    pub(in super::super) fn validate_contribution_settings(
+        &self,
+        contribution: &UiContribution,
+    ) -> Result<(), ManifestError> {
+        let invalid = |reason: String| {
+            ManifestError::Invalid(format!("contribution '{}' {reason}", contribution.id))
+        };
+        if contribution.placement.is_some()
+            && !matches!(
+                contribution.outlet,
+                Some(UiOutlet::ExplorerAction | UiOutlet::ExplorerBulkAction)
+            )
+        {
+            return Err(invalid(
+                "can set placement only as an Explorer toolbar or bulk action".into(),
+            ));
+        }
+        if !contribution.accepts.is_empty() && contribution.outlet == Some(UiOutlet::ActionDialog) {
+            self.validate_accepted_files(contribution)
+                .map_err(invalid)?;
+        }
+        Ok(())
+    }
+
     /// A host-rendered action: one action outlet, a short title, and one
     /// invocation of a dialog or command this extension declares.
     pub(in super::super) fn validate_action(
@@ -273,26 +327,8 @@ impl Manifest {
                     "may accept a file only to start an operation".into(),
                 ));
             }
-            if !declares(CLIENT_FILES_UPLOAD_CAPABILITY) {
-                return Err(invalid(format!(
-                    "needs capability '{CLIENT_FILES_UPLOAD_CAPABILITY}' to accept a file"
-                )));
-            }
-            if !declares("artifacts.read") {
-                return Err(invalid(
-                    "needs capability 'artifacts.read' to read the file it accepts".into(),
-                ));
-            }
-            if contribution.accepts.len() > MAX_ACTION_ACCEPTED_MEDIA_TYPES
-                || !contribution
-                    .accepts
-                    .iter()
-                    .all(|item| valid_media_type(item))
-            {
-                return Err(invalid(format!(
-                    "accepts must list 1-{MAX_ACTION_ACCEPTED_MEDIA_TYPES} lowercase media types"
-                )));
-            }
+            self.validate_accepted_files(contribution)
+                .map_err(invalid)?;
         }
         match &contribution.invoke {
             None => Err(invalid("must declare what it invokes".into())),

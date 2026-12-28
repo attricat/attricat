@@ -75,6 +75,24 @@ pub(super) fn require_operation_batch_key(supplied: &str, current: &str) -> Resu
     Ok(())
 }
 
+/// The batch an output chunk's key names: `<batch key>`, or `<batch key>/<n>`
+/// for a further chunk of the same batch.
+pub(super) fn output_batch_key(supplied: &str) -> Result<&str, String> {
+    match supplied.split_once(OUTPUT_CHUNK_SEPARATOR) {
+        None => Ok(supplied),
+        Some((batch, chunk)) => chunk
+            .parse::<u32>()
+            .ok()
+            .filter(|number| {
+                (1..MAX_OUTPUT_CHUNKS_PER_BATCH).contains(number) && number.to_string() == chunk
+            })
+            .map(|_| batch)
+            .ok_or_else(|| {
+                format!("a batch appends at most {MAX_OUTPUT_CHUNKS_PER_BATCH} chunks to an output")
+            }),
+    }
+}
+
 impl OperationState {
     pub(super) async fn attricat_schema(
         &mut self,
@@ -336,7 +354,7 @@ impl OperationState {
     ) -> Result<(), String> {
         self.require_artifact_access(ARTIFACTS_WRITE_CAPABILITY)
             .await?;
-        require_operation_batch_key(&batch_key, &self.batch_key)?;
+        require_operation_batch_key(output_batch_key(&batch_key)?, &self.batch_key)?;
         let hash = hex::encode(Sha256::digest(&bytes));
         let chunk = self
             .repository
@@ -551,17 +569,52 @@ impl OperationState {
         handle: Resource<InputArtifactStream>,
         max_bytes: u32,
     ) -> Result<Vec<u8>, String> {
+        let offset = self
+            .artifacts
+            .get(&handle)
+            .map_err(|_| "invalid artifact handle".to_owned())?
+            .offset;
+        let bytes = self
+            .read_artifact_range(&handle, offset, max_bytes, MAX_ARTIFACT_CHUNK_BYTES)
+            .await?;
+        self.artifacts
+            .get_mut(&handle)
+            .map_err(|_| "invalid artifact handle".to_owned())?
+            .offset += bytes.len() as i64;
+        Ok(bytes)
+    }
+
+    /// `artifacts.read-range` (1.9): any part of an input, without moving the
+    /// position `read` continues from.
+    pub(super) async fn artifacts_read_range(
+        &mut self,
+        handle: Resource<InputArtifactStream>,
+        offset: u64,
+        max_bytes: u32,
+    ) -> Result<Vec<u8>, String> {
+        let offset = i64::try_from(offset).map_err(|_| "invalid artifact offset".to_owned())?;
+        self.read_artifact_range(&handle, offset, max_bytes, MAX_ARTIFACT_RANGE_BYTES)
+            .await
+    }
+
+    async fn read_artifact_range(
+        &mut self,
+        handle: &Resource<InputArtifactStream>,
+        offset: i64,
+        max_bytes: u32,
+        limit: usize,
+    ) -> Result<Vec<u8>, String> {
         self.require_artifact_access(ARTIFACTS_READ_CAPABILITY)
             .await?;
         let max_bytes =
             usize::try_from(max_bytes).map_err(|_| "invalid artifact chunk".to_owned())?;
-        if max_bytes == 0 || max_bytes > MAX_ARTIFACT_CHUNK_BYTES {
+        if max_bytes == 0 || max_bytes > limit {
             return Err("artifact read chunk exceeds limit".into());
         }
-        let (key, offset, length) = {
+        let (key, length) = {
             let stream = self
                 .artifacts
-                .get(&handle)
+                .get(handle)
                 .map_err(|_| "invalid artifact handle".to_owned())?;
             (
                 stream
@@ -569,14 +622,13 @@ impl OperationState {
                     .object_key
                     .clone()
                     .ok_or_else(|| "artifact is unavailable".to_owned())?,
-                stream.offset,
                 stream.artifact.content_length,
             )
         };
         if offset >= length {
             return Ok(Vec::new());
         }
-        let end = (offset + max_bytes as i64 - 1).min(length - 1);
+        let end = offset.saturating_add(max_bytes as i64 - 1).min(length - 1);
         let object = self
             .object_store
             .get_range(&key, Some(&format!("bytes={offset}-{end}")))
@@ -585,12 +637,7 @@ impl OperationState {
         if object.bytes.len() > max_bytes {
             return Err("artifact storage returned oversized chunk".into());
         }
-        let bytes = object.bytes.to_vec();
-        self.artifacts
-            .get_mut(&handle)
-            .map_err(|_| "invalid artifact handle".to_owned())?
-            .offset += bytes.len() as i64;
-        Ok(bytes)
+        Ok(object.bytes.to_vec())
     }
 
     pub(super) async fn artifacts_create_output(

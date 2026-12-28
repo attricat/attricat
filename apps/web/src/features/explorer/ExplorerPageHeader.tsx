@@ -7,6 +7,7 @@ import { ExplorerIcon } from '../../components/systemIcons';
 import { ExplorerActionsMenu } from './ExplorerActionsMenu';
 import type { PageTitleBlueprint } from '../../components/PageTitle';
 import { BlueprintMigrationBadge } from '../blueprints/BlueprintMigrationBadge';
+import type { PaletteSurface } from '../extensions/actionPaletteStore';
 import { useCan } from '../auth/useCan';
 import { capabilities } from '../auth/capabilities';
 
@@ -21,6 +22,8 @@ type Props = {
   relationshipFacets?: ExplorerSearch['relationshipFacets'];
   /** The search the results show, which Export saves; absent while it cannot run. */
   exportScope?: RecordSearchScope;
+  /** Where extensions' actions for the blueprint are offered. */
+  extensionSurface?: PaletteSurface;
 };
 
 export const ExplorerPageHeader = ({
@@ -30,6 +33,7 @@ export const ExplorerPageHeader = ({
   locked,
   relationshipFacets,
   exportScope,
+  extensionSurface,
 }: Props) => {
   const { t } = useTranslation();
   // Checked here too, so the header leaves no room for a missing action.
@@ -56,6 +60,7 @@ export const ExplorerPageHeader = ({
             blueprint={{ ...blueprintRecord, code: blueprint }}
             canImport={canCreate && !locked}
             exportScope={exportScope}
+            extensionSurface={extensionSurface}
           />
         )
       }

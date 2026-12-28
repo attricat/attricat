@@ -853,6 +853,10 @@ pub struct UiContribution {
     /// rejected elsewhere. It appears only on blueprints whose view lists it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ContributionView>,
+    /// Where an Explorer toolbar or bulk action appears besides the
+    /// blueprints whose table view lists it; rejected elsewhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<ContributionPlacement>,
     #[serde(default)]
     pub route: Option<String>,
     #[serde(default)]
@@ -867,8 +871,8 @@ pub struct UiContribution {
     /// A host-owned confirmation shown before an action runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirm: Option<ActionConfirmation>,
-    /// Media types of the file an operation action asks for before it starts;
-    /// the file becomes the run's `source` input.
+    /// Media types of the file an operation action asks for before it starts,
+    /// or a dialog may ask for; the file becomes the run's `source` input.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accepts: Vec<String>,
     /// One of [`HOST_ICONS`], drawn by the host beside an action's title.
@@ -1042,6 +1046,15 @@ pub enum ContributionView {
     Detail,
     /// The Explorer table: its row, bulk and toolbar actions.
     Table,
+}
+
+/// How an Explorer action is placed without a blueprint view listing it.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ContributionPlacement {
+    /// On every record blueprint. A view that lists the action still decides
+    /// its position there.
+    EveryBlueprint,
 }
 
 impl ContributionView {

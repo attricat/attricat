@@ -26,8 +26,6 @@ type Props = {
   /** A search for exactly the selected records, to save them as CSV. */
   selectionExportScope?: RecordSearchScope;
   onOpenColumnPreferences: () => void;
-  /** Extension actions, shown beside the column preferences. */
-  extensionActions?: ReactNode;
   /** Extension actions for the selection, items of its actions menu. */
   selectionExtensionActions?: ReactNode;
 };
@@ -45,7 +43,6 @@ export const ExplorerResultsToolbar = ({
   onSendSelection,
   selectionExportScope,
   onOpenColumnPreferences,
-  extensionActions,
   selectionExtensionActions,
 }: Props) => {
   const { t } = useTranslation();
@@ -124,7 +121,6 @@ export const ExplorerResultsToolbar = ({
             onSendToAgent={onSendSelection}
           />
         )}
-        {extensionActions}
         <LabeledIconButton
           label={t('explorer.columnPreferences')}
 

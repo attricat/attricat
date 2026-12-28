@@ -49,4 +49,6 @@ export const extensionRunScopes = { visible: 'visible', own: 'own' } as const;
 export const extensionRunSelectionScopes = {
   selection: 'selection',
   blueprint: 'blueprint',
+  /** Everything a record search found when the run started. */
+  search: 'search',
 } as const;

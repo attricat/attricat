@@ -215,6 +215,7 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
         ("workflow_runs", Wiped),
         ("workflow_schedule_states", Wiped),
         ("workflows", Wiped),
+        ("workspace_default_extensions", Kept),
         ("workspace_deletion_objects", Kept),
         ("workspace_deletion_users", Kept),
         ("workspace_deletions", Kept),

@@ -30,6 +30,8 @@ export const notificationSeverities = [
 export const maximumNotificationMessageLength = 512;
 /** Upper bound for an extension-supplied picker title, in characters. */
 export const maximumPickerTitleLength = 120;
+/** Errors one `errors.describe` call may ask the texts of. */
+export const maximumDescribedErrors = 1_000;
 /** Upper bound for the blueprint code a record picker is restricted to. */
 export const maximumRecordPickerBlueprintCodeLength = 128;
 /** Blueprint codes, as the blueprint definition contract allows them. */
@@ -98,6 +100,13 @@ export const recordPageActionOutlets: ReadonlySet<string> = new Set([
   extensionOutlets.recordAction,
   extensionOutlets.recordHeaderAction,
 ]);
+
+/** What an interactive operation runs on, as its manifest declares. */
+export const operationScopes = {
+  selection: 'selection',
+  blueprint: 'blueprint',
+  search: 'search',
+} as const;
 
 /** Blueprint views whose `extensions` list places contributions. */
 export const contributionViews = {
@@ -221,6 +230,8 @@ export const extensionCapabilities = {
   recordTab: 'client.record_tab',
   /** Asks the person to choose one record in a host-drawn dialog. */
   recordsPick: 'client.records.pick',
+  /** Asks the person for a file, which becomes the input of a run. */
+  filesUpload: 'client.files.upload',
   /** Asks the person to choose one blueprint in a host-drawn dialog. */
   blueprintsPick: 'client.blueprints.pick',
   refresh: 'client.refresh',
@@ -261,6 +272,9 @@ export const extensionBrokerMethods = {
   operationsStart: 'operations.start',
   navigate: 'navigate',
   notify: 'notify',
+  /** Action dialogs only: asks for a file; answers with its upload or null. */
+  filesPick: 'files.pick',
+  errorsDescribe: 'errors.describe',
   /** Opens the host's record picker; answers with the chosen record or null. */
   recordsPick: 'records.pick',
   /** A blueprint's current published revision, narrowed to its attributes. */

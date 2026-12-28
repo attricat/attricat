@@ -91,6 +91,7 @@ describe('declared extension cells', () => {
     when: null,
     confirm: null,
     accepts: [],
+    operation_scope: null,
     icon: null,
     translations: {},
     editor: null,

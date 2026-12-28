@@ -19,6 +19,10 @@ W **Zarządzanie → Rozszerzenia** rozszerzenie można uzyskać z trzech miejsc
 
 Przesłane archiwa przechodzą te same kontrole co instalacje z rejestru: limity rozmiaru, bezpieczne ścieżki plików, ścisły manifest i zgodną wersję API hosta.
 
+## Rozszerzenia w każdym obszarze roboczym
+
+Import i eksport CSV to rozszerzenie, które Attricat instaluje, włącza i któremu przyznaje uprawnienia w każdym obszarze roboczym. Nie wymaga konfiguracji. Możesz sprawdzić jego uprawnienia, wyłączyć je lub usunąć jak każde inne; Attricat instaluje je raz i nie przywraca go. Własne wdrożenie może z tego zrezygnować ustawieniem `INSTALL_DEFAULT_EXTENSIONS` (zobacz [Konfigurację](/pl/reference/configuration/)).
+
 ## Zainstaluj, sprawdź i włącz
 
 Nowa instalacja startuje jako **wyłączona**. Przed jej włączeniem:

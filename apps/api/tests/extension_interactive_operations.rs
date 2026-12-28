@@ -376,6 +376,7 @@ async fn a_blueprint_run_imports_a_file_within_what_its_initiator_may_do(pool: s
     assert_eq!(checkpoint["count"], 0);
     assert_eq!(checkpoint["media_type"], "text/csv");
     assert_eq!(checkpoint["schema_read"], true);
+    assert_eq!(checkpoint["range_read"], true);
     assert_eq!(
         checkpoint["statuses"],
         json!(["applied", "applied"]),

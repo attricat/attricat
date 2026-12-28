@@ -1,5 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
+import { apiErrorText, errorMessage } from '../../api/errors';
+import { retryWhileScanning } from '../../api/fileScanWait';
 import { requestText } from '../../api/request';
 import { toast } from '../../components/toast';
 import {
@@ -8,6 +10,7 @@ import {
   getExtensionRun,
   listExtensionRuns,
   startExtensionRun,
+  uploadExtensionRunInput,
 } from '../extension-runs/api';
 import { extensionRunScopes } from '../extension-runs/constants';
 import { accessTargetKinds, capabilities } from '../auth/capabilities';
@@ -18,6 +21,7 @@ import {
   blueprintByCodeOptions,
   currentBlueprintOptions,
 } from '../records/queryOptions';
+import type { RecordSearchScope } from '../records/api';
 import type { BlueprintWithAttributes } from '../records/schemas';
 import { parseActionContext } from './actions';
 import {
@@ -52,9 +56,12 @@ import {
   blueprintCodePattern,
   maximumRecordPickerBlueprintCodeLength,
   maximumPickerTitleLength,
+  maximumDescribedErrors,
 } from './constants';
+import { pickFile } from './pickFile';
 import { pickerKinds, usePickerStore } from './pickerStore';
 import { refreshCurrentRecord } from './refreshRecord';
+import { runSelection } from './runSelection';
 import { recordTabKey, type ExtensionRecordTabKey } from './recordTabs';
 import { jsonByteLength, utf8ByteLength } from './utf8';
 
@@ -86,6 +93,26 @@ const startOperationSchema = z
       .min(1)
       .max(maximumOperationIdempotencyKeyLength)
       .regex(operationIdempotencyKeyPattern),
+    /** A file `files.pick` uploaded, for the run to read. */
+    input_file_id: z.uuid().optional(),
+    /** Run on the search the dialog was opened for, not its records. */
+    search: z.boolean().optional(),
+    /** False when the dialog itself shows the run's progress and outcome. */
+    announce: z.boolean().optional(),
+  })
+  .strict();
+/** Errors a run reported, in the shape the API reports them. */
+const describeErrorsSchema = z
+  .object({
+    errors: z
+      .array(
+        z.object({
+          code: z.string().min(1),
+          message: z.string(),
+          details: z.unknown().optional(),
+        }),
+      )
+      .max(maximumDescribedErrors),
   })
   .strict();
 const attricatReadSchema = z
@@ -159,6 +186,8 @@ export type BrokerDependencies = {
     tab?: ExtensionRecordTabKey,
   ) => Promise<void>;
   queryClient: QueryClient;
+  /** The search the action that opened a dialog was chosen for. */
+  actionSearch?: RecordSearchScope;
   closeActionDialog: () => void;
   /** Lets the host track a run after the source frame unmounts. */
   onRunStarted: (runId: string, recordIds: readonly string[]) => void;
@@ -263,6 +292,33 @@ const handleRecordPick = (
       : undefined,
     context: request.context ?? false,
   }));
+};
+
+/**
+ * Asks the person for a file and uploads it for one of the extension's runs.
+ * The dialog learns its name and size, never what it holds. Answers null when
+ * the person cancels.
+ */
+const handleFilePick = async ({ contribution }: BrokerDependencies) => {
+  if (
+    contribution.outlet !== extensionOutlets.actionDialog ||
+    !contribution.accepts.length
+  )
+    throw new Error(extensionProtocolErrors.requestDenied);
+  const chosen = await pickFile(contribution.accepts);
+  if (!chosen) return null;
+  try {
+    const { file } = await uploadExtensionRunInput(
+      contribution.extension_id,
+      contribution.id,
+      chosen,
+    );
+    return { id: file.id, name: chosen.name, byte_size: chosen.size };
+  } catch (error) {
+    // The frame hears only that it failed; the person can act on why.
+    if (error instanceof Error) toast.error(errorMessage(error));
+    throw error;
+  }
 };
 
 /**
@@ -372,23 +428,29 @@ const handleOperation = async (
     const request = startOperationSchema.parse(payload);
     if (jsonByteLength(request.input) > maximumExtensionRequestBytes)
       throw new Error(extensionProtocolErrors.operationInputTooLarge);
-    const { run_id } = await startExtensionRun(
-      contribution.extension_id,
-      contribution.id,
-      {
+    const { actionSearch } = dependencies;
+    if (request.search && !actionSearch)
+      throw new Error(extensionProtocolErrors.selectionUnavailable);
+    // A new upload may still be checked for malware.
+    const { run_id } = await retryWhileScanning(() =>
+      startExtensionRun(contribution.extension_id, contribution.id, {
         release_id: contribution.release_id,
         operation_id: request.operation_id,
         input: request.input,
         idempotency_key: request.idempotency_key,
-        selection: {
-          blueprint_id: selection.blueprint_id,
-          blueprint_version: selection.blueprint_version,
-          context_id: selection.context_id,
-          record_ids: selection.record_ids,
-        },
-      },
-    );
-    dependencies.onRunStarted(run_id, selection.record_ids);
+        selection: runSelection(
+          selection,
+          request.search ? actionSearch : undefined,
+        ),
+        ...(request.input_file_id && { input_file_id: request.input_file_id }),
+      }),
+    ).catch((error: unknown) => {
+      // The frame hears only that it failed; the person can act on why.
+      if (error instanceof Error) toast.error(errorMessage(error));
+      throw error;
+    });
+    if (request.announce !== false)
+      dependencies.onRunStarted(run_id, selection.record_ids);
     return { run_id };
   }
   if (
@@ -480,6 +542,11 @@ export const handleBrokerRequest = async (
   )
     return handleRecordPick(payload, dependencies);
   if (
+    method === extensionBrokerMethods.filesPick &&
+    can(extensionCapabilities.filesUpload)
+  )
+    return handleFilePick(dependencies);
+  if (
     method === extensionBrokerMethods.blueprintsPick &&
     can(extensionCapabilities.blueprintsPick)
   )
@@ -517,6 +584,10 @@ export const handleBrokerRequest = async (
   ) {
     dependencies.closeActionDialog();
     return null;
+  }
+  if (method === extensionBrokerMethods.errorsDescribe) {
+    const { errors } = describeErrorsSchema.parse(payload);
+    return { texts: errors.map(apiErrorText) };
   }
   if (method.startsWith(operationMethodPrefix))
     return handleOperation(method, payload, dependencies);

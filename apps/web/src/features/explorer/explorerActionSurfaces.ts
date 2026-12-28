@@ -1,6 +1,10 @@
 import type { PaletteSurface } from '../extensions/actionPaletteStore';
 import { extensionOutlets } from '../extensions/constants';
-import type { BlueprintWithAttributes, RecordItem } from '../records/api';
+import type {
+  BlueprintWithAttributes,
+  RecordItem,
+  RecordSearchScope,
+} from '../records/api';
 
 type Blueprint = BlueprintWithAttributes['blueprint'];
 
@@ -27,12 +31,13 @@ const revisionSurface = (
 export const explorerActionSurface = (
   blueprint: Blueprint,
   contextId: string | undefined,
+  search?: RecordSearchScope,
 ): PaletteSurface => {
   const { runtimeScope, target } = revisionSurface(blueprint, contextId);
   return {
     outlet: extensionOutlets.explorerAction,
     runtimeScope,
-    target: { ...target, recordIds: [] },
+    target: { ...target, recordIds: [], search },
   };
 };
 
@@ -44,6 +49,7 @@ export const explorerBulkActionSurface = (
   blueprint: Blueprint,
   contextId: string | undefined,
   selectedItems: readonly RecordItem[],
+  search?: RecordSearchScope,
 ): PaletteSurface | undefined => {
   if (
     selectedItems.length === 0 ||
@@ -58,6 +64,7 @@ export const explorerBulkActionSurface = (
       ...target,
       recordIds: selectedItems.map((item) => item.id),
       recordTags: selectedItems.map((item) => item.system_tags),
+      search,
     },
   };
 };

@@ -16,6 +16,7 @@ import {
   supportedWorkspaceLayoutVersion,
   extensionOutlets,
   hostIcons,
+  operationScopes,
   maximumCellPrecision,
   maximumCellUnitLength,
   renderingModes,
@@ -117,6 +118,8 @@ const contributionSchema = z
     invoke: actionInvocationSchema.nullable().default(null),
     /** Media types of the file an operation action asks for before it runs. */
     accepts: z.array(z.string().min(1)).default([]),
+    /** What the operation an action starts runs on. */
+    operation_scope: z.enum(operationScopes).nullable().default(null),
     when: actionConditionSchema.nullable().default(null),
     confirm: z
       .object({

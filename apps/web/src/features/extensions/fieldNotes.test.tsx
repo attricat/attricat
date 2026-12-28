@@ -47,6 +47,7 @@ const explain: ExtensionContribution = {
   when: null,
   confirm: null,
   accepts: [],
+  operation_scope: null,
   icon: null,
   translations: {},
   cell: null,

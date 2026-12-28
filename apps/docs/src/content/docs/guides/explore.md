@@ -154,7 +154,7 @@ A relationship field's **Advanced selection…** opens the Explorer in a new tab
 
 ## Extension actions and runs
 
-An extension can offer an action, such as generating documents, from a record preview, from a row's menu, or for the current selection. These actions always use saved data. If you have unsaved edits for a selected record in the same browser tab, the dialog tells you and links to the editor so you can save first.
+An extension can offer an action, such as generating documents, from a record preview, from a row's menu, from the **Actions** menu, or for the current selection. These actions always use saved data. If you have unsaved edits for a selected record in the same browser tab, the dialog tells you and links to the editor so you can save first.
 
 Starting the action creates a run in the background. You can close the dialog or leave the page; the run continues and you are notified when it finishes. Open **Profile → Extension runs** to follow your runs, cancel one that is still in progress, and download its results. The status shows whether the run finished; the extension reports separately how many records succeeded, failed, or were skipped.
 

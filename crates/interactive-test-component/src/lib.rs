@@ -44,6 +44,9 @@ fn import(request: &OperationRequest) -> Result<BatchResult, String> {
     let source = artifacts::open_input("source")?;
     let metadata = artifacts::describe_input(&source)?;
     let bytes = artifacts::read(&source, MAX_IMPORT_BYTES)?;
+    let range = artifacts::read_range(&source, 2, 3)?;
+    let range_read = bytes.get(2..5) == Some(&range[..])
+        && artifacts::read_range(&source, metadata.content_length, 1)?.is_empty();
     let text = String::from_utf8(bytes).map_err(|error| error.to_string())?;
     let value = |title: &str| json!([{"kind": "scalar", "attribute_code": "title", "context_id": context_id, "value": title}]);
     let intents: Vec<Value> = text
@@ -71,6 +74,7 @@ fn import(request: &OperationRequest) -> Result<BatchResult, String> {
         "count": described["count"],
         "media_type": metadata.media_type,
         "schema_read": schema.is_ok(),
+        "range_read": range_read,
         "statuses": outcomes.as_array().map(|items| items.iter().map(|item| item["status"].clone()).collect::<Vec<_>>()),
         "errors": outcomes.as_array().map(|items| items.iter().map(|item| item["error"].clone()).collect::<Vec<_>>()),
         "generic_read_rejected": attricat_data::read(
@@ -142,8 +146,15 @@ impl Guest for Component {
         let record_id = member["record_id"].as_str().unwrap_or_default().to_owned();
         let status = member["status"].as_str().unwrap_or_default().to_owned();
         if status == "available" {
-            let line = format!("{record_id}\n");
-            artifacts::append_output(OUTPUT, "text/plain", &request.batch_key, line.as_bytes())?;
+            // A line in two chunks of the same batch.
+            artifacts::append_output(
+                OUTPUT,
+                "text/plain",
+                &request.batch_key,
+                record_id.as_bytes(),
+            )?;
+            let next = format!("{}/1", request.batch_key);
+            artifacts::append_output(OUTPUT, "text/plain", &next, b"\n")?;
             let batch = json!({"operation": "batch", "batch": {
                 "batch_key": request.batch_key,
                 "dry_run": false,

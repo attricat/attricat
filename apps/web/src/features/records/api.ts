@@ -149,7 +149,7 @@ type SearchRecordsOptions = {
   outdated?: boolean;
 };
 
-const searchRecordsInit = (
+const searchRecordsPayload = (
   {
     blueprint,
     contextCode,
@@ -160,7 +160,6 @@ const searchRecordsInit = (
     query = '',
     relationshipFilters = [],
     relationshipTreeFacets = [],
-    signal,
     sort,
     version,
     exportStatus,
@@ -169,8 +168,8 @@ const searchRecordsInit = (
     outdated = false,
   }: SearchRecordsOptions,
   include: { include_blueprint?: boolean; include_previews?: boolean } = {},
-): RequestInit => {
-  const payload = searchRecordsRequestSchema.parse({
+) =>
+  searchRecordsRequestSchema.parse({
     blueprint: {
       code: blueprint,
       ...(version === undefined ? {} : { version }),
@@ -193,11 +192,14 @@ const searchRecordsInit = (
     ...include,
     page: { size: pageSize, cursor },
   });
-  return {
-    ...jsonRequest('POST', payload),
-    ...(signal === undefined ? {} : { signal }),
-  };
-};
+
+const searchRecordsInit = (
+  { signal, ...options }: SearchRecordsOptions,
+  include?: { include_blueprint?: boolean; include_previews?: boolean },
+): RequestInit => ({
+  ...jsonRequest('POST', searchRecordsPayload(options, include)),
+  ...(signal === undefined ? {} : { signal }),
+});
 
 export const searchRecords = (options: SearchRecordsOptions) =>
   request(
@@ -240,6 +242,11 @@ export type RecordSearchScope = Omit<
   SearchRecordsOptions,
   'cursor' | 'includeTotal' | 'pageSize' | 'signal'
 >;
+
+/** A search as the request body that runs all of it on the server. */
+export const searchRecordsRequest = (scope: RecordSearchScope) =>
+  searchRecordsPayload(scope);
+export type SearchRecordsRequest = ReturnType<typeof searchRecordsRequest>;
 
 /**
  * Every record the search finds, as the CSV file an import reads. The

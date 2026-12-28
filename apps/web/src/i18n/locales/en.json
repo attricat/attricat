@@ -2140,7 +2140,6 @@
     "search": "Search",
     "context": "Context",
     "publicationForContext": "Publication ({{context}})",
-    "extensionToolbarActions": "Extension actions",
     "results": "Explorer results",
     "filters": "Filters",
     "done": "Done",
@@ -2857,6 +2856,7 @@
       "title": "Choose a blueprint"
     },
     "capabilityDescriptions": {
+      "filesUpload": "Asks the person to choose a file for an import. Only the import the person starts reads it.",
       "recordsPick": "Asks the person to choose a record in an Attricat dialog. The extension learns only the record the person chose, and only one they may read.",
       "blueprintsPick": "Asks the person to choose a blueprint in an Attricat dialog. The extension learns only the blueprint the person chose, and only one whose records they may read."
     },

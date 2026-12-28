@@ -1,33 +1,16 @@
-import type { BlueprintWithAttributes, RecordItem } from '../records/api';
-import { usePaletteSurface } from '../extensions/actionPaletteStore';
 import {
-  explorerActionSurface,
-  explorerBulkActionSurface,
-} from './explorerActionSurfaces';
+  usePaletteSurface,
+  type PaletteSurface,
+} from '../extensions/actionPaletteStore';
+
+/** Offers the page's own extension actions in the command palette. */
+export const useExplorerActionPalette = (surface: PaletteSurface | undefined) =>
+  usePaletteSurface('explorer-toolbar', surface);
 
 /**
- * Offers the Explorer's extension actions in the command palette: the
- * toolbar's, and the selection's while one exists in the shown revision.
+ * Offers the selection's extension actions in the command palette, while a
+ * selection exists in the shown revision.
  */
-export const useExplorerPaletteSurfaces = ({
-  blueprint,
-  contextId,
-  enabled,
-  selectedItems,
-}: {
-  blueprint: BlueprintWithAttributes['blueprint'];
-  contextId: string | undefined;
-  enabled: boolean;
-  selectedItems: readonly RecordItem[];
-}) => {
-  usePaletteSurface(
-    'explorer-toolbar',
-    enabled ? explorerActionSurface(blueprint, contextId) : undefined,
-  );
-  usePaletteSurface(
-    'explorer-selection',
-    enabled
-      ? explorerBulkActionSurface(blueprint, contextId, selectedItems)
-      : undefined,
-  );
-};
+export const useExplorerSelectionPalette = (
+  surface: PaletteSurface | undefined,
+) => usePaletteSurface('explorer-selection', surface);

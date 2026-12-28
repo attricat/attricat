@@ -19,6 +19,10 @@ Managing extensions needs `extensions.manage`. Browsing the registry needs `exte
 
 Uploaded archives get the same checks as registry installs: size limits, safe file paths, a strict manifest, and a compatible host API version.
 
+## Extensions every workspace gets
+
+CSV import and export is an extension that Attricat installs, grants and enables in every workspace. It needs no setup. You can review its permissions, disable it or remove it like any other extension; Attricat installs it once and doesn't bring it back. A self-hosted deployment can turn this off with `INSTALL_DEFAULT_EXTENSIONS` (see [Configuration](/reference/configuration/)).
+
 ## Install, review, and enable
 
 A new installation starts **disabled**. Before enabling it:

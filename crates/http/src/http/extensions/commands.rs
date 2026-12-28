@@ -307,7 +307,12 @@ pub(in super::super) async fn ensure_contribution_placed(
     if revisions.is_empty() {
         return Err(ApiError::forbidden());
     }
+    // Every remaining revision is a record blueprint of this workspace: the
+    // run or command checks the one the caller names.
     for (item, view) in views {
+        if item.placement == Some(ContributionPlacement::EveryBlueprint) {
+            return Ok(());
+        }
         if repository
             .views_list_contribution(&revisions, &manifest.attricat.id, &item.id, item.view, view)
             .await?

@@ -39,6 +39,7 @@ mod controlled_records;
 mod data_health;
 mod declarative_checks;
 mod deep_relationship_paths;
+mod default_extensions;
 mod default_from;
 mod demo_workspaces;
 mod devtools_timing;

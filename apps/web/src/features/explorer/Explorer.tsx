@@ -10,6 +10,8 @@ import {
 } from '../saved-views/SavedSearchControls';
 import { SavedSearchTabs } from '../saved-views/SavedSearchTabs';
 import type { SavedView } from '../saved-views/schemas';
+import { explorerActionSurface } from './explorerActionSurfaces';
+import { useExplorerActionPalette } from './useExplorerPaletteSurfaces';
 import { ExplorerBrowseRail } from './ExplorerBrowseRail';
 import { LazyExplorerRecordPanel } from './LazyExplorerRecordPanel';
 import { usePanelRecordId, usePanelRecordReader } from './panelRecord';
@@ -87,6 +89,7 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
     blueprints,
     canSearch,
     contextCode,
+    contextId,
     contexts,
     currentBlueprint,
     relationshipFields,
@@ -130,6 +133,15 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
     ),
     search,
   );
+  const extensionSurface =
+    selectedBlueprint.data && !blueprintMissing && !isPicker && !search.locked
+      ? explorerActionSurface(
+          selectedBlueprint.data.blueprint,
+          contextId,
+          canSearch ? data.searchScope : undefined,
+        )
+      : undefined;
+  useExplorerActionPalette(extensionSurface);
   const blueprintName =
     (selectedBlueprint.data &&
       lexiconText(selectedBlueprint.data.blueprint.name)) ??
@@ -190,6 +202,7 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
             exportScope={
               canSearch && !blueprintMissing ? data.searchScope : undefined
             }
+            extensionSurface={extensionSurface}
           />
           <ExplorerLoadErrors
             blueprintMissing={blueprintMissing}

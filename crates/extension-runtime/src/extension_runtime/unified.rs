@@ -339,6 +339,17 @@ impl wit::artifacts::Host for UnifiedState {
         self.run()?.artifacts_abort(handle).await
     }
 
+    async fn read_range(
+        &mut self,
+        handle: Resource<InputArtifactStream>,
+        offset: u64,
+        max_bytes: u32,
+    ) -> Result<Vec<u8>, String> {
+        self.run()?
+            .artifacts_read_range(handle, offset, max_bytes)
+            .await
+    }
+
     async fn append_output(
         &mut self,
         name: String,

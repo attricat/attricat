@@ -112,6 +112,7 @@ mod catalog_reset;
 mod checks;
 mod cli_logins;
 mod contexts;
+mod default_extensions;
 mod default_from;
 mod demo_workspaces;
 mod path_values;
@@ -375,8 +376,8 @@ pub use extension_webhooks::{
 pub use extensions::{
     ClientExtensionContribution, ExportDestinationDescriptor, ExtensionGrant,
     ExtensionInstallation, ExtensionLifecycleRecord, ExtensionRuntimeInstallation, ExtensionState,
-    GRANT_KIND_HOST_PERMISSION, InstalledExtension, RecordActionTarget, destination_approved,
-    extension_manifest_sha256, required_extension_grants,
+    GRANT_KIND_CAPABILITY, GRANT_KIND_HOST_PERMISSION, InstalledExtension, RecordActionTarget,
+    destination_approved, extension_manifest_sha256, required_extension_grants,
 };
 pub use files::{
     FileObject, FilePolicy, FileScanFence, FileScanTarget, FileTextExtraction, FileTextOutcome,

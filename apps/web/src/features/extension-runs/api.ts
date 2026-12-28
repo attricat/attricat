@@ -14,6 +14,7 @@ import {
 } from './schemas';
 import { uuidSegment } from '../../api/pathSegments';
 import { contributionPath } from '../extensions/apiPaths';
+import type { SearchRecordsRequest } from '../records/api';
 
 type StartExtensionRunInput = {
   release_id: string;
@@ -25,6 +26,8 @@ type StartExtensionRunInput = {
     blueprint_version: number;
     context_id: string | null;
     record_ids: string[];
+    /** The search an operation of scope `search` runs on, with no records. */
+    search?: SearchRecordsRequest;
   };
   input_file_id?: string;
 };

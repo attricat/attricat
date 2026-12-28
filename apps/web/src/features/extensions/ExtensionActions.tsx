@@ -11,8 +11,7 @@ import { EllipsisIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compactIconSize } from '../../components/iconSizes';
-import { ExtensionIcon } from '../../components/systemIcons';
-import { ActionMenuCloseContext, useCloseActionMenu } from './actions';
+import { useCloseActionMenu } from './actions';
 import type { ExtensionContribution } from './api';
 import { outletCapacities } from './constants';
 import { useContributionTitle } from './contributionTitle';
@@ -51,39 +50,6 @@ export const ExtensionActionMenuItems = (props: ActionsProps) => {
       </ListItemText>
     </MenuItem>
   ));
-};
-
-/** A toolbar button that lists an outlet's actions, shown only when it has any. */
-export const ExtensionActionsMenuButton = ({
-  label,
-  ...props
-}: ActionsProps & { label: string }) => {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const actions = useOfferedActions(props);
-  if (!actions.length) return null;
-  return (
-    <>
-      <LabeledIconButton
-        label={label}
-
-        onClick={(event) => setAnchor(event.currentTarget)}
-        size="medium"
-      >
-        <ExtensionIcon />
-      </LabeledIconButton>
-      <Menu
-        anchorEl={anchor}
-        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-        onClose={() => setAnchor(null)}
-        open={Boolean(anchor)}
-        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-      >
-        <ActionMenuCloseContext value={() => setAnchor(null)}>
-          <ExtensionActionMenuItems {...props} />
-        </ActionMenuCloseContext>
-      </Menu>
-    </>
-  );
 };
 
 /**

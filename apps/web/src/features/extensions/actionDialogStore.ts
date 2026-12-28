@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { RecordSearchScope } from '../records/api';
 import type { ActionContext } from './actions';
 
 /** One of an extension's dialogs, opened by an action with its context. */
@@ -6,6 +7,8 @@ export type ActionDialogRequest = {
   extensionId: string;
   dialogId: string;
   context: ActionContext;
+  /** The search the action was chosen for, which the extension never sees. */
+  search?: RecordSearchScope;
 };
 
 export type OpenActionDialog = ActionDialogRequest & {
