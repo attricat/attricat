@@ -97,10 +97,10 @@ export const ImportLexiconDialog = ({
             <input
               accept={LEXICON_FILE_ACCEPT}
               hidden
-              onChange={(event) => {
-                void readFile(event.target.files?.[0]);
+              onChange={(event) => void readFile(event.target.files?.[0])}
+              onClick={(event) => {
                 // Choosing the same file again, once corrected, is a change.
-                event.target.value = '';
+                event.currentTarget.value = '';
               }}
               type="file"
             />

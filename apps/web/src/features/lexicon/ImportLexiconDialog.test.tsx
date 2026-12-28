@@ -35,6 +35,7 @@ describe('ImportLexiconDialog', () => {
     choose(input, new File(['language: ['], 'lexicon.yaml'));
     expect(await screen.findByRole('alert')).toBeTruthy();
     // A browser reports no change while the input still holds the same file.
+    fireEvent.click(input);
     expect(clearValue).toHaveBeenLastCalledWith('');
     choose(input, new File([lexiconYaml('pl')], 'lexicon.yaml'));
     expect(await screen.findByText(/lexicon\.yaml/)).toBeTruthy();
