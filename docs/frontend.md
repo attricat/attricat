@@ -263,10 +263,9 @@ implementation. Follow it for any new drag interaction.
   `@dnd-kit/helpers`. Do not hand-roll HTML5 drag events or add another drag
   library. The `@dnd-kit/*` packages are pre-1.0 and pinned to one exact
   version; upgrade them together.
-- Start drags from a dedicated handle: a small `IconButton` with
-  `GripVerticalIcon`, wired to `handleRef`, with `touchAction: 'none'` and an
-  accessible name that includes the item (for example "Drag to reorder
-  Title"). The rest of the row, such as checkboxes and buttons, stays usable.
+- Start drags from a dedicated handle: `DragHandle` from
+  `src/components/DragHandle.tsx`, wired to `handleRef`, with a label that
+  includes the item (for example "Drag to reorder Title"). The rest of the row, such as checkboxes and buttons, stays usable.
 - Dragging must never be the only way to make a change. Keep an explicit
   alternative, such as move up/down buttons, so people who cannot drag can
   still reorder (WCAG 2.5.7).
@@ -290,9 +289,8 @@ implementation. Follow it for any new drag interaction.
   (`Feedback.configure({ dropAnimation: null })`): dnd-kit waits for the
   animation of an element that is gone and ignores the next drag.
 - Constrain list drags to one axis (`RestrictToVerticalAxis` from
-  `@dnd-kit/abstract/modifiers`). Lift the dragged item with theme tokens: a
-  `boxShadow` plus a `divider` outline, because shadows barely show in dark
-  mode.
+  `@dnd-kit/abstract/modifiers`). Lift the dragged item with `liftedSx` from
+  `src/components/dragStyles.ts`.
 - dnd-kit adds about 40 KiB gzip. Keep drag UIs out of the startup bundle by
   loading their component with `lazyComponent()` when it sits on an initial route (see
   [Bundle size](#bundle-size)).

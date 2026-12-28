@@ -2,12 +2,11 @@ import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers';
 import { move } from '@dnd-kit/helpers';
 import { DragDropProvider } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
-import { Box, IconButton, Menu, Stack, Typography } from '@mui/material';
+import { Box, Menu, Stack, Typography } from '@mui/material';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
   EllipsisIcon,
-  GripVerticalIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -18,6 +17,8 @@ import type { DefinitionPath } from './showInYamlContext';
 import { compactIconSize } from '../../../components/iconSizes';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
 import { dragAnnouncementPlugins } from '../../../components/dragAccessibility';
+import { liftedSx } from '../../../components/dragStyles';
+import { DragHandle } from '../../../components/DragHandle';
 
 /** One item of a `SortableList`. */
 export type SortableListItem = {
@@ -72,13 +73,9 @@ const SortableRow = ({
         border: 1,
         borderColor: 'divider',
         borderRadius: 1,
-        boxShadow: isDragSource ? 3 : 0,
-        // Shadows barely show on dark paper, so outline the lifted row too.
-        outline: (theme) =>
-          isDragSource ? `1px solid ${theme.palette.divider}` : 'none',
         listStyle: 'none',
         position: 'relative',
-        zIndex: isDragSource ? 1 : undefined,
+        ...liftedSx(isDragSource),
       }}
     >
       <Stack
@@ -86,18 +83,13 @@ const SortableRow = ({
         spacing={1}
         sx={{ alignItems: 'center', minHeight: 48, pl: 0.5, pr: 1 }}
       >
-        <IconButton
-          aria-label={t('blueprintVisual.list.drag', { item: item.label })}
+        <DragHandle
           disabled={disabled}
-          ref={handleRef}
-          size="small"
-          sx={{
-            cursor: isDragSource ? 'grabbing' : 'grab',
-            touchAction: 'none',
-          }}
-        >
-          <GripVerticalIcon aria-hidden size={compactIconSize} />
-        </IconButton>
+          iconSize={compactIconSize}
+          dragging={isDragSource}
+          handleRef={handleRef}
+          label={t('blueprintVisual.list.drag', { item: item.label })}
+        />
         <Box sx={{ flexGrow: 1, minWidth: 0, py: 0.75 }}>
           <Typography noWrap sx={{ fontWeight: 'fontWeightBold' }}>
             {item.label}

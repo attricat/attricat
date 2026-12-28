@@ -2,12 +2,7 @@ import { move as moveDragged } from '@dnd-kit/helpers';
 import { DragDropProvider } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
 import { Box, IconButton, Stack, Tooltip } from '@mui/material';
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  GripVerticalIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon, Trash2Icon } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -24,6 +19,7 @@ import { smallIconSize } from '../../components/iconSizes';
 import { ImageGallery, type GalleryFile } from './ImageGallery';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { dragAnnouncementPlugins } from '../../components/dragAccessibility';
+import { DragHandle } from '../../components/DragHandle';
 
 // The handle sits among the tile's actions, away from the hook that owns it.
 const DragHandleContext = createContext<{
@@ -64,7 +60,7 @@ const SortableTile = ({
   );
 };
 
-const DragHandle = ({
+const TileDragHandle = ({
   disabled,
   label,
 }: {
@@ -73,17 +69,13 @@ const DragHandle = ({
 }) => {
   const handle = useContext(DragHandleContext);
   return (
-    <IconButton
-      aria-label={label}
+    <DragHandle
       disabled={disabled}
-      ref={handle?.handleRef}
-      sx={{
-        cursor: handle?.dragging ? 'grabbing' : 'grab',
-        touchAction: 'none',
-      }}
-    >
-      <GripVerticalIcon />
-    </IconButton>
+      dragging={handle?.dragging ?? false}
+      handleRef={handle?.handleRef}
+      label={label}
+      size="medium"
+    />
   );
 };
 
@@ -275,7 +267,7 @@ export const ImageGalleryEditor = ({
         >
           {ordered && (
             <Stack direction="row">
-              <DragHandle
+              <TileDragHandle
                 disabled={disabled}
                 label={t('files.dragImage', { filename: file.filename })}
               />

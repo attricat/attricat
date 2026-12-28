@@ -1,4 +1,4 @@
-import { dropTargetOutline } from '../../../components/dragStyles';
+import { dropTargetOutline, liftedSx } from '../../../components/dragStyles';
 import { useSortable } from '@dnd-kit/react/sortable';
 import {
   Box,
@@ -16,7 +16,6 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   EllipsisIcon,
-  GripVerticalIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -33,6 +32,7 @@ import {
   fieldKindIcons,
   fieldKindLabelKey,
 } from '../../records/fieldKindIcons';
+import { DragHandle } from '../../../components/DragHandle';
 
 /** Marks a row with its attribute's code, so it can be scrolled to. */
 export const attributeRowAttribute = 'data-attribute-code';
@@ -97,13 +97,9 @@ export const AttributeRow = ({
         border: 1,
         borderColor: 'divider',
         borderRadius: 1,
-        boxShadow: isDragSource ? 3 : 0,
-        // Shadows barely show on dark paper, so outline the lifted row too.
-        outline: (theme) =>
-          isDragSource ? `1px solid ${theme.palette.divider}` : 'none',
         listStyle: 'none',
         position: 'relative',
-        zIndex: isDragSource ? 1 : undefined,
+        ...liftedSx(isDragSource),
       }}
     >
       <Stack
@@ -111,20 +107,15 @@ export const AttributeRow = ({
         spacing={1}
         sx={{ alignItems: 'center', minHeight: 56, pl: 0.5, pr: 1 }}
       >
-        <IconButton
-          aria-label={t('blueprintVisual.attributes.drag', {
+        <DragHandle
+          disabled={disabled}
+          iconSize={compactIconSize}
+          dragging={isDragSource}
+          handleRef={handleRef}
+          label={t('blueprintVisual.attributes.drag', {
             attribute: label,
           })}
-          disabled={disabled}
-          ref={handleRef}
-          size="small"
-          sx={{
-            cursor: isDragSource ? 'grabbing' : 'grab',
-            touchAction: 'none',
-          }}
-        >
-          <GripVerticalIcon aria-hidden size={compactIconSize} />
-        </IconButton>
+        />
         <ExpandChevron onClick={onToggle} open={expanded} />
         <Tooltip title={t(fieldKindLabelKey(attribute.kind))}>
           <Box
