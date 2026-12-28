@@ -535,17 +535,17 @@ impl Config {
                     "PREVIEW_MAX_RELATIONSHIP_DEPTH",
                     DEFAULT_PREVIEW_RELATIONSHIP_DEPTH,
                 )?,
-                max_preview_relationship_items: source.parsed(
+                max_preview_relationship_items: source.positive(
                     "PREVIEW_MAX_RELATIONSHIP_ITEMS",
                     DEFAULT_PREVIEW_RELATIONSHIP_ITEMS,
                 )?,
                 max_record_page_size: source
-                    .parsed("RECORD_MAX_PAGE_SIZE", DEFAULT_RECORD_PAGE_SIZE)?,
-                max_incoming_relationship_page_size: source.parsed(
+                    .positive("RECORD_MAX_PAGE_SIZE", DEFAULT_RECORD_PAGE_SIZE)?,
+                max_incoming_relationship_page_size: source.positive(
                     "INCOMING_RELATIONSHIP_MAX_PAGE_SIZE",
                     DEFAULT_INCOMING_RELATIONSHIP_PAGE_SIZE,
                 )?,
-                max_relationship_facet_nodes: source.parsed(
+                max_relationship_facet_nodes: source.positive(
                     "RELATIONSHIP_FACET_MAX_NODES",
                     DEFAULT_RELATIONSHIP_FACET_NODES,
                 )?,

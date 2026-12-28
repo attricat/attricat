@@ -643,8 +643,20 @@ fn numeric_configuration_is_positive_and_bounded() {
             "{name}={invalid}"
         );
     }
-    for invalid in ["0", "n/a"] {
-        assert!(load(&secrets, &[("FILE_WORKER_POLL_MILLISECONDS", invalid)]).is_err());
+    // A page of nothing would refuse or empty every request that asks for one.
+    for name in [
+        "FILE_WORKER_POLL_MILLISECONDS",
+        "PREVIEW_MAX_RELATIONSHIP_ITEMS",
+        "RECORD_MAX_PAGE_SIZE",
+        "INCOMING_RELATIONSHIP_MAX_PAGE_SIZE",
+        "RELATIONSHIP_FACET_MAX_NODES",
+    ] {
+        for invalid in ["0", "n/a"] {
+            assert!(
+                load(&secrets, &[(name, invalid)]).is_err(),
+                "{name}={invalid}"
+            );
+        }
     }
     let config = load(&secrets, &[("FILE_WORKER_CONCURRENCY", "32")]).unwrap();
     assert_eq!(config.file_worker.concurrency, 32);
