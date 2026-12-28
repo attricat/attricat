@@ -1,5 +1,4 @@
 import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers';
-import { move } from '@dnd-kit/helpers';
 import { DragDropProvider } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
 import { Box, Menu, Stack, Typography } from '@mui/material';
@@ -15,6 +14,7 @@ import { ActionMenuItem } from '../../../components/ActionMenuItem';
 import { SeeInYamlMenuItem } from './SeeInYamlChip';
 import type { DefinitionPath } from './showInYamlContext';
 import { compactIconSize } from '../../../components/iconSizes';
+import { droppedOrder } from '../../../components/droppedOrder';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
 import { dragAnnouncementPlugins } from '../../../components/dragAccessibility';
 import { liftedSx } from '../../../components/dragStyles';
@@ -213,8 +213,7 @@ export const SortableList = ({
     <DragDropProvider
       modifiers={verticalOnly}
       onDragEnd={(event) => {
-        if (event.canceled) return;
-        const order = move(ids, event);
+        const order = droppedOrder(ids, event);
         const moved = String(event.operation.source?.id);
         const from = ids.indexOf(moved);
         const to = order.indexOf(moved);

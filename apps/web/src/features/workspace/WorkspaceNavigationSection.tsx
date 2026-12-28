@@ -43,6 +43,7 @@ import {
   NamedSection,
 } from './WorkspaceNavigationParts';
 import { offeredBlueprints } from '../blueprints/archivedBlueprints';
+import { droppedOrder } from '../../components/droppedOrder';
 
 export const WorkspaceNavigationSection = ({
   canManage,
@@ -270,7 +271,7 @@ export const WorkspaceNavigationSection = ({
           const keys = namedSections.map((section) =>
             sortableSectionId(section.key),
           );
-          const order = move(keys, event);
+          const order = droppedOrder(keys, event);
           if (order === keys) return;
           const byKey = new Map(
             namedSections.map((section) => [

@@ -1,5 +1,4 @@
 import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers';
-import { move } from '@dnd-kit/helpers';
 import { DragDropProvider } from '@dnd-kit/react';
 import { Box, Button, Chip, Stack, Tab, Tabs } from '@mui/material';
 import { CodeIcon, PlusIcon } from 'lucide-react';
@@ -9,6 +8,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EmptyState } from '../../../components/EmptyState';
 import { compactIconSize } from '../../../components/iconSizes';
 import { dragAnnouncementPlugins } from '../../../components/dragAccessibility';
+import { droppedOrder } from '../../../components/droppedOrder';
 import { useTabAccessibility } from '../../../components/useTabAccessibility';
 import { BlueprintIcon } from '../../../components/systemIcons';
 import { blueprintKinds } from '../../blueprints/constants';
@@ -245,8 +245,7 @@ export const BlueprintVisualEditor = ({
               <DragDropProvider
                 modifiers={verticalOnly}
                 onDragEnd={(event) => {
-                  if (event.canceled) return;
-                  const order = move(ids, event);
+                  const order = droppedOrder(ids, event);
                   if (order === ids) return;
                   const moved = String(event.operation.source?.id);
                   const from = ids.indexOf(moved);

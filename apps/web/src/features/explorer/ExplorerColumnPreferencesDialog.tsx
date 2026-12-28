@@ -1,5 +1,4 @@
 import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers';
-import { move } from '@dnd-kit/helpers';
 import { DragDropProvider } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
 import {
@@ -18,6 +17,7 @@ import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compactIconSize } from '../../components/iconSizes';
+import { droppedOrder } from '../../components/droppedOrder';
 import { LabeledIconButton } from '../../components/LabeledIconButton';
 import { ValueTypeIcon } from '../records/components/ValueTypeLabel';
 import type { AttributeValueType } from '../records/valueTypeIcons';
@@ -176,8 +176,7 @@ export const ExplorerColumnPreferencesDialog = ({
           <DragDropProvider
             modifiers={[RestrictToVerticalAxis]}
             onDragEnd={(event) => {
-              if (event.canceled) return;
-              const order = move(preferences.order, event);
+              const order = droppedOrder(preferences.order, event);
               if (order !== preferences.order)
                 onChange({ ...preferences, order });
             }}

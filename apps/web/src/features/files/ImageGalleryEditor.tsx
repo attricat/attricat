@@ -1,4 +1,3 @@
-import { move as moveDragged } from '@dnd-kit/helpers';
 import { DragDropProvider } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
 import { Box, IconButton, Stack, Tooltip } from '@mui/material';
@@ -19,6 +18,7 @@ import { smallIconSize } from '../../components/iconSizes';
 import { ImageGallery, type GalleryFile } from './ImageGallery';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { dragAnnouncementPlugins } from '../../components/dragAccessibility';
+import { droppedOrder } from '../../components/droppedOrder';
 import { DragHandle } from '../../components/DragHandle';
 
 // The handle sits among the tile's actions, away from the hook that owns it.
@@ -301,9 +301,9 @@ export const ImageGalleryEditor = ({
       {ordered ? (
         <DragDropProvider
           onDragEnd={(event) => {
-            if (event.canceled || disabled) return;
+            if (disabled) return;
             const ids = shown.map((file) => file.id);
-            const next = moveDragged(ids, event);
+            const next = droppedOrder(ids, event);
             if (next !== ids) void reorder(next);
           }}
           plugins={plugins}
