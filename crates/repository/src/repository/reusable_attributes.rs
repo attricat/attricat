@@ -177,6 +177,18 @@ fn parse_definition(
             "attribute '{code}' can only define a default value for scalar values"
         ));
     }
+    for (key, cardinality) in [
+        ("cardinality", &definition.cardinality),
+        ("target_cardinality", &definition.target_cardinality),
+    ] {
+        if let Some(cardinality) = cardinality
+            && Cardinality::parse(cardinality).is_none()
+        {
+            return invalid(format!(
+                "attribute '{code}' has invalid {key} '{cardinality}'"
+            ));
+        }
+    }
     if ContextFallback::parse(&definition.context_fallback).is_none() {
         return invalid(format!(
             "attribute '{code}' has invalid context_fallback '{}'",
