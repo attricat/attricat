@@ -65,3 +65,18 @@ reads (see [Performance validation](../docs/performance-validation.md)):
 | Item update, 2 values | 31.1 | 11.4 |
 | Receipt with owned lines posting movements | 79.3 | 31.4 |
 | CSV import, simple blueprint | 37.4 | 9.8 |
+
+## Saves that write many rows
+
+`apps/api/tests/write_set_round_trips.rs` counts the statements of one save
+that writes many rows (run normally, not `--ignored`); set
+`WRITE_SET_LOG=sqlx::query=debug` to list them.
+
+| Scenario | Before | After |
+| --- | ---: | ---: |
+| Add 40 relationship targets | 107 | 27 |
+| Remove 39 relationship targets | 63 | 24 |
+| Status change applying 20 lines' movements | 1641 | 1022 |
+
+Links are written together unless the relationship allows one target or one
+source or is a hierarchy; those check each link against the ones before it.

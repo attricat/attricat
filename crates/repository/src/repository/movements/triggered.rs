@@ -193,9 +193,9 @@ impl AttricatRepository {
         relationship: &str,
         record_id: Uuid,
         default_context_id: Uuid,
-    ) -> Result<Vec<Uuid>, RepositoryError> {
-        let lines: Vec<Uuid> = sqlx::query_scalar(
-            r#"SELECT DISTINCT av.record_id FROM attribute_values av
+    ) -> Result<Vec<(Uuid, i64)>, RepositoryError> {
+        let lines: Vec<(Uuid, i64)> = sqlx::query_as(
+            r#"SELECT DISTINCT av.record_id, r.blueprint_version FROM attribute_values av
                JOIN attributes a ON a.id = av.attribute_id AND a.workspace_id = av.workspace_id
                JOIN records r ON r.id = av.record_id AND r.workspace_id = av.workspace_id
                 AND r.deleted_at IS NULL
@@ -224,6 +224,9 @@ impl AttricatRepository {
     /// relationship triggers its status changes match, such as the material
     /// lines of an approved production order. All of them apply, or the
     /// save fails.
+    ///
+    /// The lines share what they read of the catalog, as the operations of a
+    /// record batch do: see [`super::super::batch_memo`].
     pub(super) async fn apply_line_movements_in(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
@@ -231,10 +234,37 @@ impl AttricatRepository {
         changes: &[StatusChange],
         default_context_id: Uuid,
     ) -> Result<(), RepositoryError> {
-        for line in self
+        let lines = self
             .line_blueprints(transaction, record.blueprint_id, record.blueprint_version)
-            .await?
-        {
+            .await?;
+        if lines.is_empty() {
+            return Ok(());
+        }
+        if self.batch_memo().is_some() {
+            return self
+                .apply_lines_in(transaction, record, lines, changes, default_context_id)
+                .await;
+        }
+        let batch = self.with_batch_memo();
+        // The save locked `record`, so it holds the record-writes lock; the
+        // relationship lock is taken again on first use.
+        batch.claim_batch_connection(transaction, false);
+        batch
+            .apply_lines_in(transaction, record, lines, changes, default_context_id)
+            .await?;
+        // The lines' events precede the one of the save that applied them.
+        batch.flush_batch_memo(transaction).await
+    }
+
+    async fn apply_lines_in(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        record: &Record,
+        lines: Vec<LineBlueprint>,
+        changes: &[StatusChange],
+        default_context_id: Uuid,
+    ) -> Result<(), RepositoryError> {
+        for line in lines {
             // Sorted, so that every save applies and locks them in one order.
             let mut by_relationship: BTreeMap<&str, Vec<&MovementDefinition>> = BTreeMap::new();
             for movement in &line.movements {
@@ -259,7 +289,7 @@ impl AttricatRepository {
                         .iter()
                         .position(|declared| declared.code == movement.code)
                 });
-                for line_id in self
+                for (line_id, _) in self
                     .linked_lines(
                         transaction,
                         &line,

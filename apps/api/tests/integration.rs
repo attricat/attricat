@@ -149,3 +149,4 @@ mod workspace_members_invitations;
 mod workspace_pool_strategy;
 mod workspace_sql_filters;
 mod workspace_tenancy;
+mod write_set_round_trips;

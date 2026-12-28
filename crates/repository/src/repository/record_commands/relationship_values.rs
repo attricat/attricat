@@ -1,6 +1,7 @@
 //! Validating relationship targets and cardinality, and writing relationship values.
 
 use super::*;
+use crate::repository::write_context::WriteAttribute;
 
 /// The key of [`AttricatRepository::lock_relationship_cardinality_writes`].
 pub(in super::super) fn relationship_cardinality_lock_key(workspace_id: Uuid) -> String {
@@ -271,81 +272,244 @@ impl AttricatRepository {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(super) async fn insert_relationship_value(
+    /// Whether a new link of the attribute is checked against stored links: it
+    /// allows one target or one source, or it is a hierarchy. The other links
+    /// need no [`Self::validate_relationship_cardinality`].
+    async fn relationship_is_constrained(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         write: &WriteContext,
         record: &Record,
-        attribute_id: Uuid,
+        attribute: &WriteAttribute,
+    ) -> Result<bool, RepositoryError> {
+        let (cardinality, target_cardinality) = attribute.relationship_cardinalities()?;
+        if cardinality == Cardinality::One || target_cardinality == Cardinality::One {
+            return Ok(true);
+        }
+        let family = write
+            .family_constraints(transaction, self.workspace_id.0, record.blueprint_id)
+            .await?;
+        Ok(family.target_one_codes.contains(&attribute.code)
+            || (!attribute.record_scoped && family.hierarchies.contains_key(&attribute.code)))
+    }
+
+    /// Archives the links to `removals`, then links `additions`, for one
+    /// attribute and context. The caller holds the record lock, resolved the
+    /// attribute from the same write context and validated the targets, which
+    /// are distinct. Returns the removed values, inactive, then the new ones,
+    /// each in input order.
+    pub(super) async fn write_relationship_set(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        write: &WriteContext,
+        record: &Record,
+        (attribute_id, context_id): (Uuid, Option<Uuid>),
+        removals: &[Uuid],
+        additions: &[Uuid],
+    ) -> Result<Vec<AttributeValue>, RepositoryError> {
+        let mut values = Vec::with_capacity(removals.len() + additions.len());
+        if !removals.is_empty() {
+            write.values_changed();
+            let mut archived = self
+                .archive_current_links(
+                    transaction,
+                    write,
+                    record.id,
+                    (attribute_id, context_id),
+                    removals,
+                )
+                .await?;
+            write.mark_written(record.id, attribute_id, context_id);
+            values.extend(removals.iter().map(|target_id| {
+                archived.remove(target_id).map_or_else(
+                    || AttributeValue {
+                        id: Uuid::new_v4(),
+                        record_id: record.id,
+                        attribute_id,
+                        value: Value::Null,
+                        relationship_target_record_id: Some(*target_id),
+                        active: false,
+                        context_id,
+                        created_at: Utc::now(),
+                    },
+                    |value| AttributeValue {
+                        active: false,
+                        ..value
+                    },
+                )
+            }));
+        }
+        if additions.is_empty() {
+            return Ok(values);
+        }
+        let attribute = write
+            .by_id(attribute_id)
+            .filter(|attribute| attribute.value_type == ValueType::Relationship)
+            .ok_or(RepositoryError::AttributeNotApplicable)?;
+        if self
+            .relationship_is_constrained(transaction, write, record, attribute)
+            .await?
+        {
+            // Each link is checked against the ones written before it.
+            for target_id in additions {
+                values.push(
+                    self.insert_relationship_value(
+                        transaction,
+                        write,
+                        record,
+                        attribute,
+                        context_id,
+                        *target_id,
+                    )
+                    .await?,
+                );
+            }
+            return Ok(values);
+        }
+        write.values_changed();
+        self.archive_current_links(
+            transaction,
+            write,
+            record.id,
+            (attribute_id, context_id),
+            additions,
+        )
+        .await?;
+        write.mark_written(record.id, attribute_id, context_id);
+        let ids: Vec<Uuid> = additions.iter().map(|_| Uuid::new_v4()).collect();
+        let mut inserted: HashMap<Uuid, AttributeValue> = sqlx::query_as::<_, Db<AttributeValue>>(
+            r#"INSERT INTO attribute_values (id, workspace_id, record_id, attribute_id, context_id, relationship_target_record_id, active)
+               SELECT link.id, $1, $2, $3, $4, link.target_id, true
+               FROM UNNEST($5::uuid[], $6::uuid[]) WITH ORDINALITY AS link(id, target_id, position)
+               ORDER BY link.position
+               RETURNING id, record_id, attribute_id, 'null'::jsonb AS value, relationship_target_record_id, context_id, active, created_at"#,
+        )
+        .bind(self.workspace_id.0)
+        .bind(record.id)
+        .bind(attribute_id)
+        .bind(context_id)
+        .bind(&ids)
+        .bind(additions)
+        .fetch_all(&mut **transaction)
+        .await?
+        .into_iter()
+        .map(|row| {
+            let value: AttributeValue = row.into_domain();
+            (value.id, value)
+        })
+        .collect();
+        values.extend(ids.iter().map(|id| {
+            inserted
+                .remove(id)
+                .expect("every inserted link is returned")
+        }));
+        Ok(values)
+    }
+
+    /// Archives the stored links of one attribute and context to `targets`
+    /// in one statement, and returns them by target.
+    async fn archive_current_links(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        write: &WriteContext,
+        record_id: Uuid,
+        (attribute_id, context_id): (Uuid, Option<Uuid>),
+        targets: &[Uuid],
+    ) -> Result<HashMap<Uuid, AttributeValue>, RepositoryError> {
+        if write.unwritten_key(record_id, attribute_id, context_id) {
+            return Ok(HashMap::new());
+        }
+        // Links carry no file references, unlike the scalar values
+        // `archive_current_value` also handles.
+        Ok(sqlx::query_as::<_, Db<AttributeValue>>(
+            r#"WITH archived AS (
+                    DELETE FROM attribute_values
+                    WHERE record_id = $1
+                      AND workspace_id = $5
+                      AND attribute_id = $2
+                      AND context_id IS NOT DISTINCT FROM $3
+                      AND relationship_target_record_id = ANY($4)
+                    RETURNING *
+                ), stored AS (
+                    INSERT INTO attribute_value_history (
+                        id, workspace_id, record_id, attribute_id, context_id, relationship_target_record_id, active,
+                        value_text, value_number, value_integer, value_boolean, value_date, value_datetime,
+                        value_time, value_time_zone, value_json, created_at
+                    )
+                    SELECT id, workspace_id, record_id, attribute_id, context_id, relationship_target_record_id, active,
+                           value_text, value_number, value_integer, value_boolean, value_date, value_datetime,
+                           value_time, value_time_zone, value_json, created_at
+                    FROM archived
+                )
+                SELECT id, record_id, attribute_id, 'null'::jsonb AS value,
+                       relationship_target_record_id, context_id, active, created_at
+                FROM archived"#,
+        )
+        .bind(record_id)
+        .bind(attribute_id)
+        .bind(context_id)
+        .bind(targets)
+        .bind(self.workspace_id.0)
+        .fetch_all(&mut **transaction)
+        .await?
+        .into_iter()
+        .filter_map(|row| {
+            let value: AttributeValue = row.into_domain();
+            Some((value.relationship_target_record_id?, value))
+        })
+        .collect())
+    }
+
+    /// Checks one new link against the stored ones, then writes it.
+    async fn insert_relationship_value(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        write: &WriteContext,
+        record: &Record,
+        attribute: &WriteAttribute,
         context_id: Option<Uuid>,
         target_record_id: Uuid,
-        active: bool,
     ) -> Result<AttributeValue, RepositoryError> {
-        // The caller holds the record lock and resolved the attribute from
-        // the same write context.
-        let record_id = record.id;
         write.values_changed();
-        if active {
-            let attribute = write
-                .by_id(attribute_id)
-                .filter(|attribute| attribute.value_type == ValueType::Relationship)
-                .ok_or(RepositoryError::AttributeNotApplicable)?;
-            let (cardinality, target_cardinality) = attribute.relationship_cardinalities()?;
-            self.validate_relationship_cardinality(
-                transaction,
-                write,
-                CardinalityCheck {
-                    record,
-                    attribute_id,
-                    attribute_code: &attribute.code,
-                    cardinality,
-                    target_cardinality,
-                    context_id,
-                    target_record_id,
-                },
-            )
-            .await?;
-        }
-        let archived = if write.unwritten_key(record_id, attribute_id, context_id) {
-            None
-        } else {
+        let (cardinality, target_cardinality) = attribute.relationship_cardinalities()?;
+        self.validate_relationship_cardinality(
+            transaction,
+            write,
+            CardinalityCheck {
+                record,
+                attribute_id: attribute.id,
+                attribute_code: &attribute.code,
+                cardinality,
+                target_cardinality,
+                context_id,
+                target_record_id,
+            },
+        )
+        .await?;
+        if !write.unwritten_key(record.id, attribute.id, context_id) {
             self.archive_current_value(
                 transaction,
-                record_id,
-                attribute_id,
+                record.id,
+                attribute.id,
                 context_id,
                 Some(target_record_id),
             )
-            .await?
-        };
-        write.mark_written(record_id, attribute_id, context_id);
-
-        if !active {
-            return Ok(archived
-                .map(|mut value| {
-                    value.active = false;
-                    value
-                })
-                .unwrap_or(AttributeValue {
-                    id: Uuid::new_v4(),
-                    record_id,
-                    attribute_id,
-                    value: Value::Null,
-                    relationship_target_record_id: Some(target_record_id),
-                    active: false,
-                    context_id,
-                    created_at: Utc::now(),
-                }));
+            .await?;
         }
-
+        write.mark_written(record.id, attribute.id, context_id);
         Ok(sqlx::query_as::<_, Db<AttributeValue>>(
             r#"INSERT INTO attribute_values (id, workspace_id, record_id, attribute_id, context_id, relationship_target_record_id, active)
-               VALUES ($1, $2, $3, $4, $5, $6, $7)
+               VALUES ($1, $2, $3, $4, $5, $6, true)
                RETURNING id, record_id, attribute_id, 'null'::jsonb AS value, relationship_target_record_id, context_id, active, created_at"#,
         )
-        .bind(Uuid::new_v4()).bind(self.workspace_id.0).bind(record_id).bind(attribute_id).bind(context_id)
-        .bind(target_record_id).bind(active).fetch_one(&mut **transaction).await?
+        .bind(Uuid::new_v4())
+        .bind(self.workspace_id.0)
+        .bind(record.id)
+        .bind(attribute.id)
+        .bind(context_id)
+        .bind(target_record_id)
+        .fetch_one(&mut **transaction)
+        .await?
         .into_domain())
     }
 }

@@ -186,36 +186,22 @@ impl AttricatRepository {
             } else {
                 current.intersection(&targets).copied().collect()
             };
-            for target_id in removals {
-                values.push(
-                    self.insert_relationship_value(
-                        &mut transaction,
-                        &write,
-                        &record,
-                        attribute_id,
-                        context_id,
-                        target_id,
-                        false,
-                    )
-                    .await?,
-                );
-            }
-            if replace {
-                for target_id in targets.difference(&current) {
-                    values.push(
-                        self.insert_relationship_value(
-                            &mut transaction,
-                            &write,
-                            &record,
-                            attribute_id,
-                            context_id,
-                            *target_id,
-                            true,
-                        )
-                        .await?,
-                    );
-                }
-            }
+            let additions: Vec<_> = if replace {
+                targets.difference(&current).copied().collect()
+            } else {
+                Vec::new()
+            };
+            values.extend(
+                self.write_relationship_set(
+                    &mut transaction,
+                    &write,
+                    &record,
+                    (attribute_id, context_id),
+                    &removals,
+                    &additions,
+                )
+                .await?,
+            );
         }
         // Removing links never defaults a value.
         let defaulted = if replace {
@@ -297,30 +283,17 @@ impl AttricatRepository {
                 .await?;
             self.validate_relationship_targets(transaction, &targets, &target_blueprint_codes)
                 .await?;
-            for target_id in current.difference(&targets) {
-                self.insert_relationship_value(
-                    transaction,
-                    write,
-                    record,
-                    attribute_id,
-                    context_id,
-                    *target_id,
-                    false,
-                )
-                .await?;
-            }
-            for target_id in targets.difference(&current) {
-                self.insert_relationship_value(
-                    transaction,
-                    write,
-                    record,
-                    attribute_id,
-                    context_id,
-                    *target_id,
-                    true,
-                )
-                .await?;
-            }
+            let removals: Vec<_> = current.difference(&targets).copied().collect();
+            let additions: Vec<_> = targets.difference(&current).copied().collect();
+            self.write_relationship_set(
+                transaction,
+                write,
+                record,
+                (attribute_id, context_id),
+                &removals,
+                &additions,
+            )
+            .await?;
         }
         Ok(())
     }

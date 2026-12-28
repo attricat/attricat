@@ -201,6 +201,10 @@ pub(crate) struct RetainedPublication {
 /// publications as the batch began.
 pub(super) const UNPUBLISHED_RECORD_REVISION_MEMO: &str = "unpublished_record_revision";
 
+/// Events one statement writes when a context change unpublishes every record
+/// of a channel; a channel can hold any number of records.
+const UNPUBLISH_EVENT_BATCH: usize = 1_000;
+
 impl AttricatRepository {
     pub async fn list_publication_channels(
         &self,
@@ -488,9 +492,9 @@ impl AttricatRepository {
                     .await?,
             );
         }
-        for status in &statuses {
-            self.enqueue_event(
-                &mut tx,
+        let events = statuses
+            .iter()
+            .map(|status| {
                 self.publication_event(
                     RECORD_PUBLISHED_V1,
                     record_id,
@@ -498,10 +502,10 @@ impl AttricatRepository {
                     status.published_at,
                     status.published_by_user_id,
                     None,
-                ),
-            )
-            .await?;
-        }
+                )
+            })
+            .collect();
+        self.enqueue_events(&mut tx, events).await?;
         self.commit_mutation(tx).await?;
         Ok(statuses)
     }
@@ -840,9 +844,9 @@ impl AttricatRepository {
         .bind(record_id)
         .fetch_all(&mut **tx)
         .await?;
-        for context_id in contexts {
-            self.enqueue_event(
-                tx,
+        let events = contexts
+            .into_iter()
+            .map(|context_id| {
                 self.publication_event(
                     RECORD_UNPUBLISHED_V1,
                     record_id,
@@ -850,11 +854,10 @@ impl AttricatRepository {
                     None,
                     None,
                     Some(reason),
-                ),
-            )
-            .await?;
-        }
-        Ok(())
+                )
+            })
+            .collect();
+        self.enqueue_events(tx, events).await
     }
 
     pub(crate) async fn clear_context_publications(
@@ -870,19 +873,21 @@ impl AttricatRepository {
         .bind(context_id)
         .fetch_all(&mut **tx)
         .await?;
-        for record_id in records {
-            self.enqueue_event(
-                tx,
-                self.publication_event(
-                    RECORD_UNPUBLISHED_V1,
-                    record_id,
-                    context_id,
-                    None,
-                    None,
-                    Some("context_changed"),
-                ),
-            )
-            .await?;
+        for records in records.chunks(UNPUBLISH_EVENT_BATCH) {
+            let events = records
+                .iter()
+                .map(|&record_id| {
+                    self.publication_event(
+                        RECORD_UNPUBLISHED_V1,
+                        record_id,
+                        context_id,
+                        None,
+                        None,
+                        Some("context_changed"),
+                    )
+                })
+                .collect();
+            self.enqueue_events(tx, events).await?;
         }
         Ok(())
     }
