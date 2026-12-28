@@ -847,7 +847,9 @@ history remains available. Set `enabled: false` in the YAML to pause a job.
 For the packaged CSV connector, supply its `profile` and columns in `input`;
 Attricat overwrites the profile's blueprint ID, version and context on each
 run. Export declarations have no channel field: they cover all enabled
-publication channels. Interval jobs accept 60–2592000 seconds.
+publication channels. Interval jobs accept 60–2592000 seconds. An occurrence
+that cannot start, such as while its extension is disabled, is skipped: the job
+tries again at its next interval.
 
 ```http
 GET /blueprints/{blueprint_id}/connector-jobs
