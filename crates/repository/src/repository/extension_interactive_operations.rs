@@ -28,7 +28,7 @@ use crate::{
 
 use super::{
     AttricatRepository, AuthorizationActor, ClaimedTask, RepositoryError,
-    extension_annotations::own_annotations,
+    extension_annotations::own_annotations, extension_operations::installed_release_manifest_on,
 };
 use attricat_domain::permissions::Permission;
 
@@ -327,14 +327,16 @@ impl AttricatRepository {
             input.actor.user_id, input.idempotency_key
         );
         let mut transaction = self.pool.begin().await?;
-        let row: Option<(Uuid, Value, Value)> = sqlx::query_as(
-            concat!("SELECT i.installed_release_id, i.configuration, r.manifest FROM extension_installations i JOIN installed_extension_releases r ON r.id=i.installed_release_id JOIN workspaces w ON w.id=i.workspace_id WHERE i.workspace_id=$1 AND i.extension_id=$2 AND i.state='enabled' AND ", crate::repository::workspace_admits_installation!(), " FOR SHARE OF i"),
+        // The manifest is read once the lock is held: joined here, a release
+        // changed while waiting for it would match no row.
+        let row: Option<(Uuid, Value)> = sqlx::query_as(
+            concat!("SELECT i.installed_release_id, i.configuration FROM extension_installations i JOIN workspaces w ON w.id=i.workspace_id WHERE i.workspace_id=$1 AND i.extension_id=$2 AND i.state='enabled' AND ", crate::repository::workspace_admits_installation!(), " FOR SHARE OF i"),
         )
         .bind(self.workspace_id.0)
         .bind(&input.extension_id)
         .fetch_optional(&mut *transaction)
         .await?;
-        let Some((release, configuration, manifest_value)) = row else {
+        let Some((release, configuration)) = row else {
             return Err(RepositoryError::NotFound("enabled extension installation"));
         };
         if release != input.expected_release_id {
@@ -361,10 +363,7 @@ impl AttricatRepository {
                 Err(RepositoryError::IdempotencyKeyReused)
             };
         }
-        let manifest: attricat_extension_manifest::Manifest =
-            serde_json::from_value(manifest_value).map_err(|_| {
-                RepositoryError::InvalidExtension("stored extension manifest is invalid".into())
-            })?;
+        let manifest = installed_release_manifest_on(&mut transaction, release).await?;
         let operation = manifest
             .server
             .as_ref()

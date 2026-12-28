@@ -939,3 +939,67 @@ async fn an_exhausted_operation_task_dead_letters_a_run_left_leased(pool: sqlx::
         ("dead_letter", "dead_letter")
     );
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn starting_during_an_upgrade_reports_the_changed_release(pool: sqlx::PgPool) {
+    use api::repository::StartExtensionOperation;
+
+    const EXTENSION: &str = "acme.operations";
+    let repository =
+        AttricatRepository::system(pool.clone()).for_workspace(bootstrap_workspace_id());
+    ExtensionInstaller::new(repository.clone(), Arc::new(FakeObjectStore::available()))
+        .install("test", &operation_release_archive(EXTENSION))
+        .await
+        .unwrap();
+    repository.enable_extension(EXTENSION).await.unwrap();
+    let release = repository
+        .installed_extension(EXTENSION)
+        .await
+        .unwrap()
+        .installed_release_id;
+
+    // An upgrade that holds the installation while the operation starts.
+    let mut upgrade = pool.begin().await.unwrap();
+    let next: Uuid = sqlx::query_scalar(
+        "INSERT INTO installed_extension_releases SELECT (jsonb_populate_record(r, jsonb_build_object('id', gen_random_uuid(), 'version', '9.9.9'))).* FROM installed_extension_releases r WHERE r.id = $1 RETURNING id",
+    )
+    .bind(release)
+    .fetch_one(&mut *upgrade)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE extension_installations SET installed_release_id = $2 WHERE installed_release_id = $1")
+        .bind(release)
+        .bind(next)
+        .execute(&mut *upgrade)
+        .await
+        .unwrap();
+    let starter = repository.clone();
+    let start = tokio::spawn(async move {
+        starter
+            .start_extension_operation(StartExtensionOperation {
+                extension_id: EXTENSION.into(),
+                expected_release_id: release,
+                operation_id: "import".into(),
+                input: json!({}),
+                source_reference: json!({}),
+                destination_reference: json!({}),
+                idempotency_key: "during-upgrade".into(),
+                schedule_id: None,
+                configuration_snapshot: None,
+            })
+            .await
+    });
+    let waiting = crate::support::wait_until(|| async {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    })
+    .await;
+    assert!(waiting, "the start must wait for the upgrade");
+    upgrade.commit().await.unwrap();
+    let error = start.await.unwrap().unwrap_err().to_string();
+    assert!(error.contains("extension release changed"), "{error}");
+}
