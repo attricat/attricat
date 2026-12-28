@@ -81,10 +81,7 @@ pub(super) async fn mark_notifications_read(
     actor: Uuid,
     arguments: Value,
 ) -> Result<Value, ToolError> {
-    let read = arguments
-        .get("read")
-        .and_then(Value::as_bool)
-        .unwrap_or(true);
+    let read = marks_read(&arguments)?;
     let updated = repository
         .set_notifications_read(actor, &notification_ids(&arguments)?, read)
         .await?;

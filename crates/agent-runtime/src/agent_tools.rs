@@ -619,6 +619,15 @@ fn notification_ids(arguments: &Value) -> Result<Vec<Uuid>, ToolError> {
     Ok(ids)
 }
 
+/// Whether `mark_notifications_read` marks as read, its default, or unread.
+fn marks_read(arguments: &Value) -> Result<bool, ToolError> {
+    #[derive(Deserialize)]
+    struct Input {
+        read: Option<bool>,
+    }
+    Ok(decode::<Input>(arguments.clone())?.read.unwrap_or(true))
+}
+
 fn empty_object() -> Value {
     json!({})
 }
@@ -726,6 +735,14 @@ mod tests {
             "Permanently delete 1 notification from your inbox."
         );
         assert!(change_summary("delete_notifications", &json!({"notification_ids":[]})).is_err());
+        // Taking "false" for the default would do the opposite of what it says.
+        assert!(
+            change_summary(
+                "mark_notifications_read",
+                &json!({"notification_ids":[id],"read":"false"})
+            )
+            .is_err()
+        );
         let too_many: Vec<Uuid> = (0..=MAX_NOTIFICATION_IDS).map(|_| Uuid::new_v4()).collect();
         assert!(
             change_summary(
