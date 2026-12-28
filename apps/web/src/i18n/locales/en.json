@@ -3353,6 +3353,9 @@
       "rule": "Rule runs",
       "migration": "Blueprint migration batches",
       "extension": "Extension operations",
+      "recordImport": "Record imports",
+      "workspaceExport": "Workspace exports",
+      "solutionPackInstall": "Solution pack installs",
       "other": "Other tasks"
     }
   },

@@ -140,4 +140,31 @@ describe('BackgroundProcessingPage', () => {
     expect(screen.getByRole('table')).toBeTruthy();
     expect(screen.queryByText(/secret refresh/)).toBeNull();
   });
+
+  it('names every kind of task', async () => {
+    vi.mocked(getBackgroundProcessingStatus).mockResolvedValue(
+      [
+        'record_import.v1',
+        'workspace_export.v1',
+        'solution_pack_install.v1',
+      ].map((kind) => ({
+        kind,
+        queued: 1,
+        running: 0,
+        failed: 0,
+        expired_leases: 0,
+        oldest_due_seconds: null,
+      })),
+    );
+    renderPage();
+    expect(
+      await screen.findByRole('rowheader', { name: 'Record imports' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('rowheader', { name: 'Workspace exports' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('rowheader', { name: 'Solution pack installs' }),
+    ).toBeTruthy();
+  });
 });

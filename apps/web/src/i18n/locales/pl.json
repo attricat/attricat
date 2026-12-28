@@ -3491,6 +3491,9 @@
       "rule": "Wykonania reguł",
       "migration": "Partie migracji schematów",
       "extension": "Operacje rozszerzeń",
+      "recordImport": "Importy rekordów",
+      "workspaceExport": "Eksporty obszaru roboczego",
+      "solutionPackInstall": "Instalacje pakietów rozwiązań",
       "other": "Inne zadania"
     }
   },
