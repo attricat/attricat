@@ -7,6 +7,7 @@ import {
   declaredNameAt,
   invalidCodeProblem,
   nameUsages,
+  renamedText,
   renameProblem,
 } from '../definition-editor/definitionNames';
 import { isJsonObject } from '../../api/jsonObject';
@@ -636,8 +637,11 @@ export const renameAttribute = (
     found.declared,
   ).sort((left, right) => right.start - left.start);
   let renamed = definition;
-  for (const { end, start } of ranges)
-    renamed = renamed.slice(0, start) + code + renamed.slice(end);
+  for (const range of ranges)
+    renamed =
+      renamed.slice(0, range.start) +
+      renamedText(found.outline, range, code) +
+      renamed.slice(range.end);
   return { definition: renamed };
 };
 

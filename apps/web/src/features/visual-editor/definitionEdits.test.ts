@@ -286,6 +286,18 @@ describe('blueprint edits', () => {
     );
   });
 
+  it.each(['2024', 'true', 'null'])(
+    'keeps %s text when renaming to it',
+    (code) => {
+      const renamed = renameAttribute(basicDefinition, 0, code);
+      if (!('definition' in renamed)) throw new Error(renamed.problem);
+      const { attributes, views } = blueprint(renamed.definition);
+      expect(attributes[0].code).toBe(code);
+      expect(views.dropdownOption?.fields).toEqual([code]);
+      expect(renamed.definition).toContain(`"required":["${code}"]`);
+    },
+  );
+
   it('moves fields and keeps blank lines in place', () => {
     const moved = moveAttribute(basicDefinition, 1, 0);
     expect(blueprint(moved).attributes.map(({ code }) => code)).toEqual([
