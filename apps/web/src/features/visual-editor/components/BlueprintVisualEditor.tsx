@@ -92,11 +92,18 @@ export const BlueprintVisualEditor = ({
   const [removing, setRemoving] = useState<BlueprintAttribute>();
   const attributes =
     'blueprint' in parsed ? parsed.blueprint.attributes : undefined;
+  // A renamed attribute's row keeps the identity its first code gave it, so
+  // the field that was changed keeps the focus.
+  const [firstCodes, setFirstCodes] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
   // Row ids, unique even for repeated codes, and the labels drag
   // announcements use.
   const { ids, labels } = useMemo(() => {
     const listed = attributes ?? [];
-    const rowIds = listItemIds(listed.map(({ code }) => code));
+    const rowIds = listItemIds(
+      listed.map(({ code }) => firstCodes.get(code) ?? code),
+    );
     return {
       ids: rowIds,
       labels: new Map(
@@ -106,7 +113,7 @@ export const BlueprintVisualEditor = ({
         ]),
       ),
     };
-  }, [attributes]);
+  }, [attributes, firstCodes]);
   const plugins = useMemo(
     () =>
       dragAnnouncementPlugins({
@@ -280,7 +287,15 @@ export const BlueprintVisualEditor = ({
                           definition={definition}
                           disabled={readOnly}
                           onChange={onChange}
-                          onRename={(code) =>
+                          onRename={(code) => {
+                            setFirstCodes((current) => {
+                              const next = new Map(current);
+                              next.delete(attribute.code);
+                              return next.set(
+                                code,
+                                current.get(attribute.code) ?? attribute.code,
+                              );
+                            });
                             // A renamed attribute stays open under its new code.
                             onExpandedChange(
                               (current) =>
@@ -289,8 +304,8 @@ export const BlueprintVisualEditor = ({
                                     (item) => item !== attribute.code,
                                   ),
                                 ),
-                            )
-                          }
+                            );
+                          }}
                           onShowYaml={onShowYaml}
                           saved={saved.has(attribute.code)}
                         />
