@@ -60,6 +60,8 @@ const renderSection = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <RecordImportMappingSection
+        cancelError={null}
+        cancelling={false}
         onCancel={vi.fn()}
         onPreviewStarted={vi.fn()}
         options={options}

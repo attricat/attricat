@@ -77,20 +77,26 @@ export const RecordImportDetail = ({
         <RecordImportMappingSection
           // A new preview's mapping restarts the draft.
           key={`${current.id}:${JSON.stringify(current.mapping)}`}
+          cancelError={cancel.error}
+          cancelling={cancel.isPending}
           // Discarding a file before it imports anything leaves the page.
           onCancel={() =>
             cancel.mutate(undefined, {
               onSuccess: () => onImportChange(undefined),
             })
           }
-          onPreviewStarted={update}
+          onPreviewStarted={(next) => {
+            cancel.reset();
+            update(next);
+          }}
           options={options.data}
           recordImport={current}
         />
       )}
       {(current.phase || !mappingEditable) && (
         <RecordImportProgressSection
-          cancelError={cancel.error}
+          // The mapping above shows it while the file can be discarded.
+          cancelError={mappingEditable ? null : cancel.error}
           cancelling={cancel.isPending}
           onCancel={() => cancel.mutate()}
           onDone={() => onImportChange(undefined)}

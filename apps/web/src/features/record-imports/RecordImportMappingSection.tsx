@@ -50,11 +50,15 @@ const separatorKeys = {
 
 /** Which attribute each file column fills, and how rows find their records. */
 export const RecordImportMappingSection = ({
+  cancelError,
+  cancelling,
   onCancel,
   onPreviewStarted,
   options,
   recordImport,
 }: {
+  cancelError: Error | null;
+  cancelling: boolean;
   onCancel: () => void;
   onPreviewStarted: (next: RecordImport) => void;
   options: RecordImportOptions;
@@ -265,7 +269,7 @@ export const RecordImportMappingSection = ({
           {t('recordImports.mapping.nothingMapped')}
         </Alert>
       )}
-      <ApiErrorAlert error={preview.error} sx={{ mt: 2 }} />
+      <ApiErrorAlert error={preview.error ?? cancelError} sx={{ mt: 2 }} />
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 3 }}>
         <Button
           disabled={blocked || preview.isPending}
@@ -275,7 +279,16 @@ export const RecordImportMappingSection = ({
         >
           {t('recordImports.mapping.check')}
         </Button>
-        <Button onClick={onCancel}>{t('recordImports.discard')}</Button>
+        <Button
+          disabled={cancelling}
+          onClick={() => {
+            // Only the newest failure is shown.
+            preview.reset();
+            onCancel();
+          }}
+        >
+          {t('recordImports.discard')}
+        </Button>
       </Box>
     </SectionPaper>
   );
