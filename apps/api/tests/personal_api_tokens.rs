@@ -543,3 +543,16 @@ async fn a_token_label_must_have_a_valid_length(pool: PgPool) {
     }
     server.abort();
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_token_needs_a_permission(pool: PgPool) {
+    let (base_url, server) = start_server(pool).await;
+    let refused = authenticated_client()
+        .post(format!("{base_url}/personal-access-tokens"))
+        .json(&json!({ "label": "empty", "permissions": [] }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    server.abort();
+}

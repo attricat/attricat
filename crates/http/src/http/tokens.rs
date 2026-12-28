@@ -67,6 +67,11 @@ pub(super) async fn create(
     if label.is_empty() || label.chars().count() > MAX_TOKEN_LABEL_CHARS {
         return Err(ApiError::text_length("label", 1, MAX_TOKEN_LABEL_CHARS));
     }
+    if input.permissions.is_empty() {
+        return Err(ApiError::invalid_input(
+            "choose at least one permission".into(),
+        ));
+    }
     let secret = opaque_secret(PERSONAL_TOKEN_PREFIX);
     let digest = Sha256::digest(secret.as_bytes());
     let token_id = Uuid::new_v4();
