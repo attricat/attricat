@@ -12,7 +12,10 @@ import {
   readEmbeddedSchema,
   STATUS_SCHEMA_KEY,
 } from '../../domain/attributes/fieldKinds';
-import { attributeCardinalities } from '../records/constants';
+import {
+  attributeCardinalities,
+  attributeHierarchies,
+} from '../records/constants';
 import {
   definitionKeys as keys,
   fieldKinds,
@@ -57,6 +60,7 @@ export type VisualAttribute = {
   choices?: ChoiceOption[];
   /** Blueprint codes a link may point to; empty for any blueprint. */
   targets: string[];
+  /** How many records a link may point to, declared or by default. */
   cardinality?: string;
   /** A file's upload settings, for the file kinds. */
   files?: FileSettings;
@@ -166,6 +170,12 @@ const statusOptions = (schema: JsonObject): ChoiceOption[] => {
   }));
 };
 
+/** A link that declares none may point to many records; a tree's to one. */
+const defaultLinkCardinality = (attribute: JsonObject) =>
+  attribute[keys.hierarchy] === attributeHierarchies.tree
+    ? attributeCardinalities.one
+    : attributeCardinalities.many;
+
 const knownFormats: ReadonlySet<string> = new Set(Object.values(textFormats));
 
 const visualAttribute = (
@@ -201,7 +211,11 @@ const visualAttribute = (
             (setting) => !visualFileSettingKeys.has(setting),
           )),
     ),
-    cardinality: text(attribute[keys.cardinality]),
+    cardinality:
+      text(attribute[keys.cardinality]) ??
+      (kind === fieldKinds.link
+        ? defaultLinkCardinality(attribute)
+        : undefined),
     choices:
       kind === fieldKinds.choice && schema ? choiceOptions(schema) : undefined,
     code,
