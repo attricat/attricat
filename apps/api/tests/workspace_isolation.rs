@@ -1793,7 +1793,9 @@ async fn operator_demo_routes_stay_in_their_workspace(pool: PgPool) {
         Some(json!({"solution_pack": {"pack_id": SHOP_PACK, "include_sample_data": false}})),
     )
     .await;
+    let status = reset.status();
     let reset: Value = reset.json().await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{reset}");
     let install = reset["solution_pack_install"]["id"].as_str().unwrap();
     assert_eq!(
         finished(&base, other_workspace, install).await["state"],
