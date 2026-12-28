@@ -45,6 +45,7 @@ import {
   type KeyOrder,
 } from './keyOrder';
 import { attributeDialect } from './attributeDialects';
+import { strings } from './jsonValues';
 import { editYaml } from './preservingYamlEdit';
 import {
   flowList,
@@ -211,6 +212,23 @@ const withChoices = (schema: JsonObject, choices: ChoiceOption[]) => {
   return next;
 };
 
+/**
+ * Keeps a choice's default among its options, which the server requires: it
+ * follows its option to a new code, and goes when the option is removed.
+ */
+const followDefaultChoice = (
+  attribute: YAMLMap,
+  previous: readonly string[],
+  choices: readonly ChoiceOption[],
+) => {
+  const node = attribute.get(keys.defaultValue, true);
+  if (!isScalar(node)) return;
+  const index = previous.indexOf(String(node.value));
+  if (index < 0 || choices.some(({ code }) => code === node.value)) return;
+  if (choices.length === previous.length) node.value = choices[index].code;
+  else attribute.delete(keys.defaultValue);
+};
+
 const applyTargets = (
   document: Document,
   attribute: YAMLMap,
@@ -287,7 +305,14 @@ export const changeAttribute = (
             if (value === null) delete next[key];
             else next[key] = value;
           }
-          if (change.choices) next = withChoices(next, change.choices);
+          if (change.choices) {
+            followDefaultChoice(
+              attribute,
+              strings(schema[schemaKeywords.enum]),
+              change.choices,
+            );
+            next = withChoices(next, change.choices);
+          }
           const status = next[STATUS_SCHEMA_KEY];
           const update = change.statusColor;
           if (update && isJsonObject(status) && Array.isArray(status.options)) {

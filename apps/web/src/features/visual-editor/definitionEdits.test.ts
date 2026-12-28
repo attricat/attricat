@@ -167,6 +167,32 @@ describe('blueprint edits', () => {
     expect(blueprint(reset).attributes[2].choices).toEqual(options);
   });
 
+  it('keeps the default of a choice among its options', () => {
+    const options = [
+      { code: 's', label: 'Small' },
+      { code: 'm', label: 'Medium' },
+    ];
+    const source = changeAttribute(
+      addAttribute(basicDefinition, {
+        code: 'size',
+        kind: fieldKinds.choice,
+        name: 'Size',
+        settings: { choices: options },
+      }),
+      2,
+      { defaultValue: 'm' },
+    );
+    const defaultAfter = (choices: typeof options) =>
+      blueprint(changeAttribute(source, 2, { choices })).attributes[2]
+        .defaultValue;
+    expect(defaultAfter([options[0], { code: 'large', label: 'Large' }])).toBe(
+      'large',
+    );
+    expect(defaultAfter([options[1]])).toBe('m');
+    // The server refuses a default that is not an option.
+    expect(defaultAfter([options[0]])).toBeUndefined();
+  });
+
   it('sets and clears limits in a JSON string schema', () => {
     const limited = changeAttribute(basicDefinition, 0, {
       maxLength: 80,
