@@ -21,7 +21,14 @@ export default defineConfig(({ mode }) => {
           // Keep the modules the entry loads at start-up in the entry chunk, as
           // Rollup did; Rolldown otherwise splits them into many small chunks
           // that the first page load fetches one by one.
-          codeSplitting: { groups: [{ name: 'index', tags: ['$initial'] }] },
+          codeSplitting: {
+            groups: [
+              { name: 'index', priority: 1, tags: ['$initial'] },
+              // Every icon outside the entry is a few hundred bytes that would
+              // otherwise be a chunk, and a request, of its own.
+              { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/ },
+            ],
+          },
         },
       },
     },

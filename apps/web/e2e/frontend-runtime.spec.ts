@@ -80,7 +80,7 @@ test('keeps Browse startup within budget', async ({ page, baseURL }) => {
     page.getByRole('heading', { name: 'Browse', exact: true }),
   ).toBeVisible();
   await expect(page.getByText('No records yet')).toBeVisible();
-  await checkStartup(page, { scriptKiB: 2900, scripts: 175, api: 15 });
+  await checkStartup(page, { scriptKiB: 2300, scripts: 120, api: 15 });
 });
 
 /**
