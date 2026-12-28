@@ -154,6 +154,44 @@ describe('RecordAgentDrawer', () => {
     ).toBeLessThan(vi.mocked(sendMessage).mock.invocationCallOrder[0]);
   });
 
+  it('starts one conversation when auto-approval first fails, as last chosen', async () => {
+    vi.mocked(createConversation).mockResolvedValue({
+      id: conversationId,
+      title: 'Set the price',
+    } as never);
+    vi.mocked(setConversationAutoApproval)
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValue({} as never);
+    vi.mocked(sendMessage).mockResolvedValue({
+      id: '123e4567-e89b-12d3-a456-426614174003',
+      status: 'queued',
+    });
+    vi.mocked(getConversation).mockResolvedValue({
+      id: conversationId,
+      title: 'Set the price',
+    } as never);
+    const user = userEvent.setup();
+    renderDrawer(undefined, { draft });
+    const toggle = screen.getByRole('switch', {
+      name: 'Auto-approve changes within this conversation',
+    });
+    await user.click(toggle);
+    const message = screen.getByRole('textbox', { name: 'Message' });
+    await user.type(message, 'Set the price{Enter}');
+    await screen.findByRole('alert');
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    await user.click(toggle);
+    await user.type(message, '{Enter}');
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledOnce());
+    expect(createConversation).toHaveBeenCalledOnce();
+    // The first attempt may have reached the server, so it is switched off.
+    expect(setConversationAutoApproval).toHaveBeenLastCalledWith(
+      conversationId,
+      false,
+    );
+  });
+
   it('says when auto-approval is on for someone else and takes it over', async () => {
     vi.mocked(getConversation).mockResolvedValue({
       id: conversationId,
