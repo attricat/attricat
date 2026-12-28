@@ -317,7 +317,7 @@ impl AttricatRepository {
         let removal_policy: Option<BlueprintMigrationRemovalPolicy> =
             serde_json::from_value(batch.removal_policy.clone()).ok();
         let removal_policy = removal_policy.as_ref();
-        let retry_needs_input = removal_policy.is_some();
+        let mut retry_needs_input = removal_policy.is_some();
         let mut cursor: Option<(DateTime<Utc>, Uuid)> = None;
         // Read on the first candidate page; see `preview_record_migration_against`.
         let mut target = None;
@@ -357,6 +357,9 @@ impl AttricatRepository {
             let candidates = candidates_query.fetch_all(&self.pool).await?;
             if candidates.is_empty() {
                 if cursor.take().is_some() {
+                    // The first sweep looked at every record an earlier run
+                    // left at `needs_input`; those there now need a person.
+                    retry_needs_input = false;
                     // The eligible set shrinks while rows migrate. Rechecking
                     // from the newest edge also catches candidates inserted
                     // after the first page was read.
@@ -472,6 +475,8 @@ impl AttricatRepository {
             .await
         {
             Ok(_) => Ok("migrated"),
+            // The migration has already recorded that it needs input.
+            Err(RepositoryError::MigrationNeedsResolution(_)) => Ok("needs_input"),
             Err(error) => {
                 if retryable_batch_error(&error) {
                     return Err(error);
@@ -545,6 +550,8 @@ impl AttricatRepository {
         self.commit_mutation(transaction).await
     }
 
+    /// Records why a record's migration failed. A record whose removals the
+    /// batch's policy covers is still at `needs_input` when it is migrated.
     async fn record_batch_failure(
         &self,
         migration_id: Uuid,
@@ -553,7 +560,7 @@ impl AttricatRepository {
         let workspace_id = self.workspace_id.0;
         let mut transaction = self.pool.begin().await?;
         sqlx::query(
-            "UPDATE record_blueprint_migrations SET status = 'failed', issues = $2, completed_at = now() WHERE id = $1 AND workspace_id = $3 AND status IN ('pending', 'ready', 'migrating')",
+            "UPDATE record_blueprint_migrations SET status = 'failed', issues = $2, completed_at = now() WHERE id = $1 AND workspace_id = $3 AND status IN ('pending', 'needs_input', 'ready', 'migrating')",
         )
         .bind(migration_id)
         .bind(json!([{"kind": "migration_failed", "message": message}]))

@@ -699,6 +699,71 @@ async fn a_retry_finishes_a_policy_covered_record_left_at_needs_input(pool: PgPo
     );
 }
 
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_batch_ends_when_a_policy_covered_record_cannot_migrate(pool: PgPool) {
+    const RECORD_SCHEMA: &str =
+        "record_schema: '{\"type\": \"object\", \"minProperties\": 1}'\nattributes:";
+    let repository = AttricatRepository::new(
+        pool.clone(),
+        uuid::Uuid::from_u128(0x00000000000040008000000000000002),
+    );
+    let target = DEFINITION.replace("attributes:", RECORD_SCHEMA);
+    let blueprint = publish_blueprint(
+        &repository,
+        &format!("{target}  - code: obsolete\n    value_type: string\n"),
+    )
+    .await;
+    // Its only value goes with the removed attribute, and the record schema
+    // needs one.
+    let record = repository
+        .create_record_with_values(
+            blueprint,
+            1,
+            vec![NewAttributeValue::Scalar {
+                attribute_id: None,
+                attribute_code: Some("obsolete".to_owned()),
+                context_id: None,
+                value: json!("archive me"),
+            }],
+            Vec::new(),
+            json!({}),
+        )
+        .await
+        .unwrap();
+    publish_revision(&repository, blueprint, 2, target).await;
+    let batch = repository
+        .start_safe_blueprint_migration_batch_with_removal_disposition(
+            blueprint,
+            2,
+            Some("archive"),
+        )
+        .await
+        .unwrap();
+    let task = repository
+        .claim_task("removal-worker", std::time::Duration::from_secs(300))
+        .await
+        .unwrap()
+        .unwrap();
+
+    tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        BlueprintMigrationBatchTaskHandler::new(repository.clone()).handle(task),
+    )
+    .await
+    .expect("the batch ends")
+    .unwrap();
+
+    let status: String = sqlx::query_scalar(
+        "SELECT status FROM record_blueprint_migrations WHERE batch_id = $1 AND record_id = $2",
+    )
+    .bind(batch.id)
+    .bind(record.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(status, "failed");
+}
+
 const WIDENING_SOURCE: &str = r#"
 format_version: 1
 code: widening_source
