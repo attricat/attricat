@@ -279,6 +279,10 @@ pub(super) async fn find_records(
     let mut candidates = Vec::new();
     let mut truncated = false;
     for summary in repository.list_blueprints().await? {
+        // The list is full and known to be cut short.
+        if truncated {
+            break;
+        }
         if summary.kind != BlueprintKind::Record.as_str() {
             continue;
         }
