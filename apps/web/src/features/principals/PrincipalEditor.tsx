@@ -53,6 +53,7 @@ export const PrincipalEditor = ({
               )
           : undefined
       }
+      getOptionKey={(option) => option.value}
       getOptionLabel={(option) => option.principal.label}
       getOptionDisabled={(option) => !isAssignable(option.principal)}
       isOptionEqualToValue={(option, current) => option.value === current.value}

@@ -58,6 +58,34 @@ const withClient = (node: ReactNode) => {
 afterEach(cleanup);
 
 describe('user-or-team attributes', () => {
+  it('tells people with the same name apart', async () => {
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const namesake = '9d4f9a54-2d0c-4f3a-9a7e-1c2b3d4e5f63';
+    vi.mocked(getDirectory).mockResolvedValueOnce({
+      users: [ada, namesake].map((id) => ({
+        id,
+        display_name: 'Ada',
+        email: `${id}@example.test`,
+        active: true,
+      })),
+      teams: [],
+    });
+    withClient(
+      <ScalarAttributeEditor
+        attribute={assignee}
+        value=""
+        disabled={false}
+        onChange={vi.fn()}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Assignee' }));
+    const listbox = await screen.findByRole('listbox');
+    expect(await within(listbox).findAllByText('Ada')).toHaveLength(2);
+    // React warns about rows that share a key, and can keep stale ones.
+    expect(reported).not.toHaveBeenCalled();
+    reported.mockRestore();
+  });
+
   it('pick active users and teams and store their references', async () => {
     const onChange = vi.fn();
     withClient(
