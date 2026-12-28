@@ -1,12 +1,12 @@
 import { CircularProgress } from '@mui/material';
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { lazyComponent } from '../../components/lazyComponent';
 import { loadRecordCommentsPanel } from './loadRecordCommentsPanel';
 
-const RecordCommentsPanel = lazy(() =>
-  loadRecordCommentsPanel().then((module) => ({
-    default: module.RecordCommentsPanel,
-  })),
+const RecordCommentsPanel = lazyComponent(
+  loadRecordCommentsPanel,
+  'RecordCommentsPanel',
 );
 
 /** A record's comments, loaded apart from the record page. */

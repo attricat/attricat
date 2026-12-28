@@ -294,7 +294,7 @@ implementation. Follow it for any new drag interaction.
   `boxShadow` plus a `divider` outline, because shadows barely show in dark
   mode.
 - dnd-kit adds about 40 KiB gzip. Keep drag UIs out of the startup bundle by
-  loading their component with `lazy()` when it sits on an initial route (see
+  loading their component with `lazyComponent()` when it sits on an initial route (see
   [Bundle size](#bundle-size)).
 - jsdom has no layout, so unit tests cover labels, instructions and the
   non-drag controls (the test setup stubs `ResizeObserver`). Cover real
@@ -321,6 +321,12 @@ against that documentation page first.
   or imports that affect the client bundle. It enforces a 320 KiB gzip budget
   for JavaScript synchronously loaded by `index.html`; keep new code behind
   route or component boundaries when it is not needed at application startup.
+- Load a component on demand with `lazyComponent` from
+  `src/components/lazyComponent.ts`, not React's `lazy`: a tab opened before a
+  deployment names chunks that no longer exist, and `lazyComponent` reloads the
+  page once instead of failing for good. Give decoration that the page works
+  without a `catch` fallback instead, as `NavigationIcon` does. Load the Monaco
+  editors through `LazyYamlEditor` and `LazyYamlDiffEditor`.
 
 ## Testing
 

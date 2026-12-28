@@ -1,12 +1,12 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { useActionDialogStore } from './actionDialogStore';
+import { lazyComponent } from '../../components/lazyComponent';
 
 // Loaded when an action first opens a dialog, so the dialog and the extension
 // UI it shows stay out of the app's initial JavaScript.
-const ExtensionActionDialog = lazy(() =>
-  import('./ExtensionActionDialog').then(({ ExtensionActionDialog }) => ({
-    default: ExtensionActionDialog,
-  })),
+const ExtensionActionDialog = lazyComponent(
+  () => import('./ExtensionActionDialog'),
+  'ExtensionActionDialog',
 );
 
 /**

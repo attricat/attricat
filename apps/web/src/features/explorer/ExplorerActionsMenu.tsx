@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlusIcon, UploadIcon } from 'lucide-react';
 import { ActionsMenu } from '../../components/ActionsMenu';
@@ -13,13 +13,13 @@ import { useCanOn } from '../auth/useCan';
 import { lexiconText } from '../lexicon/lexicon';
 import type { RecordSearchScope } from '../records/api';
 import { ExportRecordsMenuItem } from '../record-imports/ExportRecordsMenuItem';
+import { lazyComponent } from '../../components/lazyComponent';
 
 // Carries the definition editor's YAML code; loaded when first opened so it
 // stays out of the Explorer's startup bundle.
-const QuickAddFieldDialog = lazy(() =>
-  import('../blueprints/QuickAddFieldDialog').then(
-    ({ QuickAddFieldDialog }) => ({ default: QuickAddFieldDialog }),
-  ),
+const QuickAddFieldDialog = lazyComponent(
+  () => import('../blueprints/QuickAddFieldDialog'),
+  'QuickAddFieldDialog',
 );
 
 /**

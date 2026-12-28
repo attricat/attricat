@@ -1,5 +1,5 @@
 import { Box } from '@mui/material';
-import { lazy, Suspense, type ComponentProps } from 'react';
+import { Suspense, type ComponentProps } from 'react';
 import {
   defaultExtensionFrameHeight,
   extensionFramePlaceholders,
@@ -7,17 +7,15 @@ import {
 } from './constants';
 import type { ExtensionFrame as ExtensionFrameComponent } from './ExtensionFrame';
 import { ExtensionFrameLoading } from './ExtensionFrameLoading';
+import { lazyComponent } from '../../components/lazyComponent';
 
 // Loaded on demand so the frame broker, native UI and its Worker runtime stay
 // out of the app's initial JavaScript.
-const ExtensionFrame = lazy(() =>
-  import('./ExtensionFrame').then(({ ExtensionFrame }) => ({
-    default: ExtensionFrame,
-  })),
+const ExtensionFrame = lazyComponent(
+  () => import('./ExtensionFrame'),
+  'ExtensionFrame',
 );
-const NativeUi = lazy(() =>
-  import('./native/NativeUi').then(({ NativeUi }) => ({ default: NativeUi })),
-);
+const NativeUi = lazyComponent(() => import('./native/NativeUi'), 'NativeUi');
 
 /**
  * A contribution's UI as its artifact declares: native UI drawn by the host

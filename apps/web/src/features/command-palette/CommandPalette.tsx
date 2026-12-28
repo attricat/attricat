@@ -1,15 +1,15 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useCommandPaletteStore } from './commandPaletteStore';
+import { lazyComponent } from '../../components/lazyComponent';
 
 /** The key that opens the palette, with Ctrl or ⌘. */
 const paletteKey = 'k';
 
 // Loaded when the palette first opens, so the dialog and the action code it
 // runs stay out of the app's initial JavaScript.
-const CommandPaletteDialog = lazy(() =>
-  import('./CommandPaletteDialog').then(({ CommandPaletteDialog }) => ({
-    default: CommandPaletteDialog,
-  })),
+const CommandPaletteDialog = lazyComponent(
+  () => import('./CommandPaletteDialog'),
+  'CommandPaletteDialog',
 );
 
 /**

@@ -1,22 +1,17 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { pickerKinds, usePickerStore } from './pickerStore';
+import { lazyComponent } from '../../components/lazyComponent';
 
 // Loaded when an extension first asks for a record or a blueprint, so the
 // pickers and the record search they use stay out of the app's initial
 // JavaScript.
-const ExtensionRecordPickerDialog = lazy(() =>
-  import('./ExtensionRecordPickerDialog').then(
-    ({ ExtensionRecordPickerDialog }) => ({
-      default: ExtensionRecordPickerDialog,
-    }),
-  ),
+const ExtensionRecordPickerDialog = lazyComponent(
+  () => import('./ExtensionRecordPickerDialog'),
+  'ExtensionRecordPickerDialog',
 );
-const ExtensionBlueprintPickerDialog = lazy(() =>
-  import('./ExtensionBlueprintPickerDialog').then(
-    ({ ExtensionBlueprintPickerDialog }) => ({
-      default: ExtensionBlueprintPickerDialog,
-    }),
-  ),
+const ExtensionBlueprintPickerDialog = lazyComponent(
+  () => import('./ExtensionBlueprintPickerDialog'),
+  'ExtensionBlueprintPickerDialog',
 );
 
 /**

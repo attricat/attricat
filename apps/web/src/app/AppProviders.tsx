@@ -8,7 +8,7 @@ import {
 import { plPL, type Localization } from '@mui/material/locale';
 import { RouterProvider } from '@tanstack/react-router';
 import { LucideProvider } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { Suspense, useEffect, useMemo } from 'react';
 import { NavigationProgress } from '../components/NavigationProgress';
 import { ToastProvider } from '../components/ToastProvider';
 import { inspectorEnabled } from '../features/inspector/enabled';
@@ -17,6 +17,7 @@ import { makeTheme } from './theme';
 import { useColorMode } from './colorMode';
 import { useAccountPreferences } from './accountPreferences';
 import { type SupportedLanguage } from '../i18n';
+import { lazyComponent } from '../components/lazyComponent';
 
 /** MUI's built-in component strings per language; English is MUI's default. */
 const muiLocales: Record<SupportedLanguage, Localization | undefined> = {
@@ -29,10 +30,9 @@ const muiLocales: Record<SupportedLanguage, Localization | undefined> = {
 const lucideIconSize = '1em' as unknown as number;
 
 // Loaded on demand so browsers that never enable it do not download it.
-const Inspector = lazy(() =>
-  import('../features/inspector/Inspector').then(({ Inspector }) => ({
-    default: Inspector,
-  })),
+const Inspector = lazyComponent(
+  () => import('../features/inspector/Inspector'),
+  'Inspector',
 );
 
 export const AppProviders = () => {
