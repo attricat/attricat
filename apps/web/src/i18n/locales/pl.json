@@ -689,6 +689,12 @@
     "oldestUpdate": "Najstarsza aktualizacja",
     "outdatedCount": "{{count}} nieaktualnych",
     "freshnessDistribution": "Rozkład świeżości",
+    "freshnessBands": {
+      "upTo29Days": "0–29 dni",
+      "from30To89Days": "30–89 dni",
+      "from90To179Days": "90–179 dni",
+      "from180Days": "180 dni i więcej"
+    },
     "defaultCompleteness": "Kompletność domyślna",
     "completenessDescription": "Kompletne rekordy zawierają każde wymagane przez schemat pole w domyślnym kontekście.",
     "defaultComplete": "Domyślnie kompletne",

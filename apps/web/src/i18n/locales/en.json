@@ -671,6 +671,12 @@
     "oldestUpdate": "Oldest update",
     "outdatedCount": "{{count}} outdated",
     "freshnessDistribution": "Freshness distribution",
+    "freshnessBands": {
+      "upTo29Days": "0–29 days",
+      "from30To89Days": "30–89 days",
+      "from90To179Days": "90–179 days",
+      "from180Days": "180+ days"
+    },
     "defaultCompleteness": "Default completeness",
     "completenessDescription": "Complete records provide every schema-required field in the default context.",
     "defaultComplete": "Default complete",

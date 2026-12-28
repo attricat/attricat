@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { BlueprintLabel } from './BlueprintLabel';
+import { freshnessBandTranslationKeys } from './constants';
 import { formatBytes } from '../../components/formatBytes';
 import { Timestamp } from '../../time/Timestamp';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
@@ -132,7 +133,9 @@ export const FreshnessSection = ({ query }: SectionProps<FreshnessBand>) => {
               {band.records}
             </Typography>
             <Typography color="textSecondary" variant="body2">
-              {band.label}
+              {t(freshnessBandTranslationKeys[band.label] ?? '', {
+                defaultValue: band.label,
+              })}
             </Typography>
           </Box>
         ))}
