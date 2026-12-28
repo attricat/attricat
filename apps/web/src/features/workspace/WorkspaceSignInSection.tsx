@@ -255,7 +255,14 @@ const ProviderState = ({
       </FormControl>
       <ApiErrorAlert error={update.error} />
       <Box>
-        <Button color="error" onClick={() => setConfirmingDelete(true)}>
+        <Button
+          color="error"
+          onClick={() => {
+            // A reopened dialog starts without its last failure.
+            remove.reset();
+            setConfirmingDelete(true);
+          }}
+        >
           {t('workspace.signInDelete')}
         </Button>
       </Box>
