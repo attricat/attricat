@@ -52,6 +52,7 @@ import { QuerySuggestionOption } from './QuerySuggestionOption';
 import { errorMessage } from '../../api/errors';
 import { LabeledIconButton } from '../../components/LabeledIconButton';
 import { useCursorPlacement } from '../../components/useCursorPlacement';
+import { isComposing } from '../../components/isComposing';
 
 type Props = {
   value: string;
@@ -156,6 +157,7 @@ export const ExplorerQueryInput = ({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isComposing(event)) return;
     if (event.key === ' ' && event.ctrlKey) {
       event.preventDefault();
       setOpen(true);

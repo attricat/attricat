@@ -28,6 +28,7 @@ import { columnSuffixPaths, type ColumnSuffixes } from '../suffixes';
 import { incomingRowModel } from './incomingRowModel';
 import { IncomingRowCells } from './IncomingRowCells';
 import { focusFirstRowControl, isEnterInCell } from './incomingRowInput';
+import { isComposing } from '../../../components/isComposing';
 
 const noValues: Readonly<Record<string, string>> = {};
 
@@ -150,7 +151,7 @@ export const NewIncomingRow = ({
 
   const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
     // Escape inside an open list or dialog closes that, not the row.
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || isComposing(event)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       onClose();
