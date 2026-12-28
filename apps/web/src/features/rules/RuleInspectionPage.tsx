@@ -239,6 +239,7 @@ export const RuleInspectionPage = ({
                 acknowledgeBulk({ matching: findingsSearch }),
               isPending: acknowledgeMany.isPending,
               error: acknowledgeMany.error,
+              reset: acknowledgeMany.reset,
             }}
           />
         )}

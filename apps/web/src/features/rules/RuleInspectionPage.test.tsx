@@ -416,6 +416,33 @@ describe('RuleInspectionPage', () => {
     );
   });
 
+  it('asks about all open findings without the last failure', async () => {
+    vi.mocked(currentSession).mockResolvedValue(manager);
+    vi.mocked(listFindingsPage).mockResolvedValue({
+      items: [finding],
+      next_cursor: null,
+    });
+    vi.mocked(countFindings).mockResolvedValue({ count: 3 });
+    vi.mocked(acknowledgeFindings).mockRejectedValue(
+      new Error('Nothing was acknowledged.'),
+    );
+    const user = userEvent.setup();
+    renderPage('findings');
+
+    await user.click(await screen.findByRole('checkbox', { name: /Check/ }));
+    await user.click(
+      screen.getByRole('button', { name: /^Acknowledge selected/ }),
+    );
+    expect(await screen.findByText('Nothing was acknowledged.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Acknowledge all/ }));
+
+    expect(
+      within(screen.getByRole('dialog')).queryByText(
+        'Nothing was acknowledged.',
+      ),
+    ).toBeNull();
+  });
+
   it('offers to acknowledge all open findings only while they are listed', async () => {
     vi.mocked(currentSession).mockResolvedValue(manager);
     vi.mocked(listFindingsPage).mockResolvedValue({
