@@ -400,8 +400,6 @@ impl From<&str> for ConfigError {
 }
 
 impl Config {
-    /// Loads `.env` when present, then reads the process environment and the
-    /// secrets directory.
     /// Refuses to serve with development mail defaults outside development:
     /// invitations and password resets would otherwise fail, or carry links to
     /// localhost, only once someone needs them. A demo sends no mail.
@@ -419,6 +417,8 @@ impl Config {
         .into())
     }
 
+    /// Loads `.env` when present, then reads the process environment and the
+    /// secrets directory.
     pub fn load() -> Result<Self, ConfigError> {
         dotenvy::dotenv().ok();
         let vars = std::env::vars_os()
@@ -663,7 +663,6 @@ fn default_language(source: &Source) -> Result<Option<InterfaceLanguage>, Config
         .transpose()
 }
 
-/// Browser telemetry stays off unless an operator names a collector.
 fn log_format(source: &Source) -> Result<LogFormat, ConfigError> {
     source
         .var("ATTRICAT_LOG_FORMAT")
@@ -674,6 +673,7 @@ fn log_format(source: &Source) -> Result<LogFormat, ConfigError> {
         })
 }
 
+/// Browser telemetry stays off unless an operator names a collector.
 fn faro(source: &Source) -> Result<Option<FaroConfig>, ConfigError> {
     let Some(value) = source.var("ATTRICAT_FARO_URL") else {
         if source.var("ATTRICAT_FARO_ENVIRONMENT").is_some() {
