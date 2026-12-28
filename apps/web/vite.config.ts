@@ -27,6 +27,12 @@ export default defineConfig(({ mode }) => {
               // Every icon outside the entry is a few hundred bytes that would
               // otherwise be a chunk, and a request, of its own.
               { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/ },
+              // Text fields and selects come as many small modules that every
+              // page with a form loads together.
+              {
+                name: 'form-controls',
+                test: /@mui[\\/]material[\\/](FilledInput|FormControl|FormHelperText|FormLabel|Input|InputBase|InputLabel|NativeSelect|OutlinedInput|Select|TextField)[\\/]/,
+              },
             ],
           },
         },
