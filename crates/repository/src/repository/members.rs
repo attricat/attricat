@@ -394,6 +394,23 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<bool, RepositoryError> {
         Ok(sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM workspace_memberships m JOIN role_grants g ON g.membership_id = m.id AND g.workspace_id = m.workspace_id WHERE m.user_id = $1 AND m.workspace_id = $2 AND m.state = 'active' AND g.role_id = $3 AND g.scope_type = 'workspace' AND g.scope_target_id = $2)").bind(actor_id).bind(workspace_id).bind(OWNER_ROLE_ID).fetch_one(connection).await?)
     }
+    /// Whether the membership is the workspace's only active owner, who must
+    /// stay one. A deactivated owner is not: the workspace is managed without
+    /// them already.
+    async fn last_active_owner_on(
+        connection: &mut sqlx::PgConnection,
+        workspace_id: Uuid,
+        membership_id: Uuid,
+    ) -> Result<bool, RepositoryError> {
+        let owners: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT m.id FROM role_grants g JOIN workspace_memberships m ON m.id = g.membership_id WHERE g.workspace_id = $1 AND g.role_id = $2 AND g.scope_type = 'workspace' AND g.scope_target_id = $1 AND m.state = 'active'",
+        )
+        .bind(workspace_id)
+        .bind(OWNER_ROLE_ID)
+        .fetch_all(connection)
+        .await?;
+        Ok(owners == [membership_id])
+    }
     async fn scope_is_valid_on(
         connection: &mut sqlx::PgConnection,
         workspace_id: Uuid,
@@ -509,17 +526,11 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                 }
             }
         }
-        if state == MembershipState::Inactive && is_owner {
-            let active_owners: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM role_grants g JOIN workspace_memberships m ON m.id = g.membership_id WHERE g.workspace_id = $1 AND g.role_id = $2 AND g.scope_type = 'workspace' AND g.scope_target_id = $1 AND m.state = 'active'",
-            )
-            .bind(workspace_id)
-            .bind(OWNER_ROLE_ID)
-            .fetch_one(&mut *tx)
-            .await?;
-            if active_owners <= 1 {
-                return Err(RepositoryError::LastWorkspaceOwner);
-            }
+        if state == MembershipState::Inactive
+            && is_owner
+            && Self::last_active_owner_on(&mut tx, workspace_id, id).await?
+        {
+            return Err(RepositoryError::LastWorkspaceOwner);
         }
         let user = sqlx::query("UPDATE workspace_memberships SET state = $1, updated_at = clock_timestamp() WHERE id = $2 AND workspace_id = $3 AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = workspace_memberships.user_id AND u.erased_at IS NOT NULL) RETURNING user_id").bind(state.as_str()).bind(id).bind(workspace_id).fetch_optional(&mut *tx).await?;
         if let Some(user) = user {
@@ -622,11 +633,10 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .bind(workspace_id)
         .execute(&mut *tx)
         .await?;
-        if role_id == OWNER_ROLE_ID {
-            let owners: i64 = sqlx::query_scalar("SELECT count(*) FROM role_grants g JOIN workspace_memberships m ON m.id = g.membership_id WHERE g.workspace_id = $1 AND g.role_id = $2 AND g.scope_type = 'workspace' AND g.scope_target_id = $1 AND m.state = 'active'").bind(workspace_id).bind(OWNER_ROLE_ID).fetch_one(&mut *tx).await?;
-            if owners <= 1 {
-                return Err(RepositoryError::LastWorkspaceOwner);
-            }
+        if role_id == OWNER_ROLE_ID
+            && Self::last_active_owner_on(&mut tx, workspace_id, membership_id).await?
+        {
+            return Err(RepositoryError::LastWorkspaceOwner);
         }
         sqlx::query("DELETE FROM role_grants WHERE id = $1 AND workspace_id = $2")
             .bind(grant_id)
