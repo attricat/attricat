@@ -133,8 +133,9 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
     ),
     search,
   );
+  // Also in a locked Explorer: that is how navigation shortcuts open it.
   const extensionSurface =
-    selectedBlueprint.data && !blueprintMissing && !isPicker && !search.locked
+    selectedBlueprint.data && !blueprintMissing && !isPicker
       ? explorerActionSurface(
           selectedBlueprint.data.blueprint,
           contextId,
