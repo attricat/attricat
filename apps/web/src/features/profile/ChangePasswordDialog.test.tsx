@@ -96,6 +96,29 @@ describe('ChangePasswordDialog', () => {
     expect(changePassword).not.toHaveBeenCalled();
   });
 
+  it('accepts passwords made to match by correcting the first one', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    vi.mocked(changePassword).mockResolvedValue({} as never);
+    await fill(user, {
+      current: 'old password 1!',
+      next: 'new pasword 2!',
+      confirm: 'new password 2!',
+    });
+    expect(await screen.findByText('Passwords do not match.')).toBeTruthy();
+    const next = screen.getByLabelText(/^New password/);
+    await user.clear(next);
+    await user.type(next, 'new password 2!');
+    expect(screen.queryByText('Passwords do not match.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Change password' }));
+    await waitFor(() =>
+      expect(changePassword).toHaveBeenCalledWith(
+        'old password 1!',
+        'new password 2!',
+      ),
+    );
+  });
+
   it('explains a wrong current password and stays open', async () => {
     const user = userEvent.setup();
     const { onClose } = renderDialog();
