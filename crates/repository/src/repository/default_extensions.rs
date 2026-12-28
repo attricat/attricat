@@ -13,6 +13,7 @@ impl SystemRepository {
         extension_id: &str,
     ) -> Result<Vec<Uuid>, RepositoryError> {
         Ok(sqlx::query_scalar(
+            // no-workspace-filter: lists the workspaces that still wait for the extension, for the system worker
             r#"SELECT w.id FROM workspaces w
                WHERE w.deleted_at IS NULL AND w.suspended_at IS NULL
                  AND w.deletion_requested_at IS NULL

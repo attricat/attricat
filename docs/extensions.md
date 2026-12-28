@@ -3216,7 +3216,7 @@ ATTRICAT_CONNECTOR_CSV_ARCHIVE="$(pwd)/../../extensions/attricat-connector-csv/d
 ```
 
 This test installs the actual packaged component into a migrated PostgreSQL
-workspace, grants its capabilities, runs an export, a 17-row multi-batch import and a multi-batch export
+workspace, grants its capabilities, runs an export, a multi-batch import and a multi-batch export
 through the production Wasmtime task handler, restarts the runtime between
 batches, and verifies output/download and 30-day retention. The
 `packaged_transfer_import_rejects_ssrf_without_network_io` test packages
