@@ -155,6 +155,16 @@ export const BlueprintVisualEditor = ({
           (name) => `${definitionKeys.views}.${name}`,
         )),
   ];
+  // Rows count only the attributes shown; the definition can hold entries that
+  // are not attributes, such as an empty one.
+  const moveRow = (from: number, to: number) =>
+    onChange(
+      moveAttribute(
+        definition,
+        blueprint.attributes[from].location,
+        blueprint.attributes[to].location,
+      ),
+    );
   const toggle = (code: string) =>
     onExpandedChange((current) => {
       const next = new Set(current);
@@ -241,8 +251,7 @@ export const BlueprintVisualEditor = ({
                   const moved = String(event.operation.source?.id);
                   const from = ids.indexOf(moved);
                   const to = order.indexOf(moved);
-                  if (from >= 0 && to >= 0 && from !== to)
-                    onChange(moveAttribute(definition, from, to));
+                  if (from >= 0 && to >= 0 && from !== to) moveRow(from, to);
                 }}
                 plugins={plugins}
               >
@@ -252,8 +261,8 @@ export const BlueprintVisualEditor = ({
                   spacing={1}
                   sx={{ m: 0, p: 0 }}
                 >
-                  {blueprint.attributes.map((attribute) => {
-                    const id = ids[attribute.location];
+                  {blueprint.attributes.map((attribute, index) => {
+                    const id = ids[index];
                     return (
                       <AttributeRow
                         attribute={attribute}
@@ -266,11 +275,8 @@ export const BlueprintVisualEditor = ({
                           !saved.has(attribute.code)
                         }
                         key={id}
-                        onMove={(to) =>
-                          onChange(
-                            moveAttribute(definition, attribute.location, to),
-                          )
-                        }
+                        index={index}
+                        onMove={(to) => moveRow(index, to)}
                         onRemove={() => setRemoving(attribute)}
                         onRequiredChange={(required) =>
                           onChange(

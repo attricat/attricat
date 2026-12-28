@@ -65,4 +65,27 @@ describe('BlueprintVisualEditor', () => {
     expect(row?.isConnected).toBe(true);
     expect(document.activeElement).toBe(code);
   });
+
+  it('moves the attribute it shows past an entry it cannot', async () => {
+    const user = userEvent.setup();
+    const changed = vi.fn();
+    render(
+      <Editor
+        initial={definitionOf(
+          '  -\n  - code: seats\n    value_type: string\n  - code: doors\n    value_type: string\n',
+        )}
+        onDefinition={changed}
+      />,
+    );
+    const actions = screen.getAllByRole('button', { name: /^Actions for/ });
+    await user.click(actions[0]);
+    expect(
+      screen
+        .getByRole('menuitem', { name: 'Move up' })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+    await user.click(screen.getByRole('menuitem', { name: 'Move down' }));
+    const next: string = changed.mock.lastCall?.[0];
+    expect(next.indexOf('doors')).toBeLessThan(next.indexOf('seats'));
+  });
 });

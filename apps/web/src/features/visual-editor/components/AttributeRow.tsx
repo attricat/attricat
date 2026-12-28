@@ -48,6 +48,7 @@ export const AttributeRow = ({
   disabled,
   expanded,
   id,
+  index,
   isNew,
   onMove,
   onRemove,
@@ -63,6 +64,8 @@ export const AttributeRow = ({
   expanded: boolean;
   /** A stable identity for dragging. */
   id: string;
+  /** Its position among the rows. */
+  index: number;
   /** Whether it is not in the revision being revised. */
   isNew: boolean;
   onMove: (to: number) => void;
@@ -76,7 +79,7 @@ export const AttributeRow = ({
   const { handleRef, isDragSource, ref } = useSortable({
     disabled,
     id,
-    index: attribute.location,
+    index,
   });
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const label = attributeLabel(attribute);
@@ -220,21 +223,21 @@ export const AttributeRow = ({
           open={Boolean(menuAnchor)}
         >
           <ActionMenuItem
-            disabled={attribute.location === 0}
+            disabled={index === 0}
             icon={ArrowUpIcon}
             onClick={() => {
               closeMenu();
-              onMove(attribute.location - 1);
+              onMove(index - 1);
             }}
           >
             {t('blueprintVisual.attributes.moveUp')}
           </ActionMenuItem>
           <ActionMenuItem
-            disabled={attribute.location === count - 1}
+            disabled={index === count - 1}
             icon={ArrowDownIcon}
             onClick={() => {
               closeMenu();
-              onMove(attribute.location + 1);
+              onMove(index + 1);
             }}
           >
             {t('blueprintVisual.attributes.moveDown')}
