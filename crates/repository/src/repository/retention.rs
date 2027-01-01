@@ -335,6 +335,26 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             .bind(&ids)
             .execute(&mut *tx)
             .await?;
+        // Compact before deleting, in the same transaction. A held event can
+        // expire later than a newer one, so never move the revision backwards.
+        sqlx::query(
+            "INSERT INTO withdrawal_recovery (workspace_id, record_id, context_id, sequence, occurred_at, cause)
+             SELECT DISTINCT ON (e.workspace_id, e.aggregate_id, c.context_id)
+                    e.workspace_id, e.aggregate_id, c.context_id, e.sequence, e.occurred_at, e.payload->>'reason'
+             FROM domain_events e
+             JOIN records r ON r.workspace_id=e.workspace_id AND r.id=e.aggregate_id
+             LEFT JOIN LATERAL (SELECT (e.payload->>'context_id')::uuid AS context_id) c
+                 ON e.event_type='record.unpublished.v1'
+             WHERE e.id=ANY($1) AND e.aggregate_kind='record'
+               AND (e.event_type='record.deleted.v1' OR (e.event_type='record.unpublished.v1' AND c.context_id IS NOT NULL))
+             ORDER BY e.workspace_id, e.aggregate_id, c.context_id, e.sequence DESC
+             ON CONFLICT (workspace_id, record_id, context_id) DO UPDATE
+             SET sequence=EXCLUDED.sequence, occurred_at=EXCLUDED.occurred_at, cause=EXCLUDED.cause
+             WHERE withdrawal_recovery.sequence < EXCLUDED.sequence",
+        )
+        .bind(&ids)
+        .execute(&mut *tx)
+        .await?;
         // no-workspace-filter: retention: event ids were locked by the per-workspace scan above in this transaction
         let deleted = sqlx::query("DELETE FROM domain_events WHERE id = ANY($1)")
             .bind(&ids)
