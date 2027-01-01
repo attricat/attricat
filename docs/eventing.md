@@ -260,6 +260,13 @@ delivery is replayed and completes, so unattended dead letters accumulate. Do
 not manually delete `domain_events`, `event_consumers`, or `event_deliveries`:
 their foreign keys and consumer watermarks are part of the delivery contract.
 
+Before purging an unpublication, the sweep saves the latest withdrawal per
+record and channel in `withdrawal_recovery`. A separate row with no channel
+tracks deletion for unscoped exports. These rows keep only identifiers,
+sequence, time and cause, not the event payload or actor. They survive until
+replaced, the record is physically removed, or the catalog is reset. Only the
+withdrawn feed uses them; they cannot replay events for other consumers.
+
 ## Operator runbook
 
 The dispatcher emits Prometheus metrics on the normal `/metrics` endpoint

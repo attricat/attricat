@@ -527,17 +527,35 @@ impl AttricatRepository {
              AND EXISTS (SELECT 1 FROM records r WHERE r.workspace_id=e.workspace_id AND r.id=e.aggregate_id AND r.blueprint_id=$4) \
              AND ($7::uuid[] IS NULL OR e.aggregate_id=ANY($7)) \
              AND ($8::uuid IS NULL OR e.aggregate_id>$8)";
+        // Read both sources in one snapshot so a concurrent retention sweep
+        // cannot hide a withdrawal between the live and compacted feeds.
+        let feed = format!(
+            "SELECT e.sequence,e.event_type,e.aggregate_id,e.occurred_at,e.payload->>'reason' AS cause
+             FROM domain_events e WHERE {filter}
+             UNION ALL
+             SELECT w.sequence, CASE WHEN w.context_id IS NULL THEN 'record.deleted.v1' ELSE 'record.unpublished.v1' END,
+                    w.record_id, w.occurred_at, w.cause
+             FROM withdrawal_recovery w
+             JOIN records r ON r.workspace_id=w.workspace_id AND r.id=w.record_id
+             WHERE w.workspace_id=$1 AND w.sequence>$2 AND w.sequence<=$6
+               AND ($3::uuid IS NULL OR w.context_id=$3) AND r.blueprint_id=$4
+               AND ($7::uuid[] IS NULL OR w.record_id=ANY($7))
+               AND ($8::uuid IS NULL OR w.record_id>$8)"
+        );
         let sql = if selective {
             format!(
-                "SELECT * FROM (SELECT DISTINCT ON (e.aggregate_id) e.sequence,e.event_type,e.aggregate_id,e.occurred_at,e.payload->>'reason' \
-                 FROM domain_events e WHERE {filter} ORDER BY e.aggregate_id,e.sequence DESC) w ORDER BY 3 LIMIT $5"
+                "SELECT DISTINCT ON (aggregate_id) * FROM ({feed}) f ORDER BY aggregate_id,sequence DESC LIMIT $5"
             )
         } else {
-            format!(
-                "SELECT e.sequence,e.event_type,e.aggregate_id,e.occurred_at,e.payload->>'reason' \
-                 FROM domain_events e WHERE {filter} ORDER BY e.sequence LIMIT $5"
-            )
+            format!("SELECT * FROM ({feed}) f ORDER BY sequence LIMIT $5")
         };
+        // Never skip past events compacted after this page's snapshot.
+        let purged_through: i64 = sqlx::query_scalar(
+            "SELECT COALESCE((SELECT purged_through_sequence FROM domain_event_retention WHERE workspace_id=$1), 0)",
+        )
+        .bind(self.workspace_id.0)
+        .fetch_one(&self.pool)
+        .await?;
         let events: Vec<WithdrawalEvent> = sqlx::query_as(AssertSqlSafe(sql.as_str()))
             .bind(self.workspace_id.0)
             .bind(if selective { 0 } else { after_sequence })
@@ -589,14 +607,6 @@ impl AttricatRepository {
                 "occurred_at": occurred_at,
             }));
         }
-        // Withdrawals older than retention are gone. An exporter resuming from
-        // before them may have missed some and can reconcile with its destination.
-        let purged_through: i64 = sqlx::query_scalar(
-            "SELECT COALESCE((SELECT purged_through_sequence FROM domain_event_retention WHERE workspace_id=$1), 0)",
-        )
-        .bind(self.workspace_id.0)
-        .fetch_one(&self.pool)
-        .await?;
         let more = events.len() == limit as usize;
         // The last page has read everything retention left, so the cursor also
         // passes what it deleted. Otherwise a channel without new withdrawals

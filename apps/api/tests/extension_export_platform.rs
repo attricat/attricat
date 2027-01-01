@@ -1059,6 +1059,91 @@ async fn withdrawals_say_whether_an_edit_or_a_deletion_caused_them(pool: sqlx::P
     assert_eq!(last["cause"], "record_deleted");
 }
 
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn expired_withdrawals_resume_in_order_and_stay_scoped(pool: sqlx::PgPool) {
+    let repository = workspace_repository(&pool).await;
+    let channel = child_channel(&repository, &pool, "marketplace").await;
+    let other = child_channel(&repository, &pool, "other").await;
+    let variants = published_blueprint(&repository, VARIANT_BLUEPRINT).await;
+    let first = titled_record(&repository, variants, "First").await;
+    let second = titled_record(&repository, variants, "Second").await;
+    publish(&pool, first, channel).await;
+    publish(&pool, second, channel).await;
+    set_title(&repository, first, "Edited").await;
+    repository.unpublish_record(first, channel).await.unwrap();
+    repository.delete_record(second).await.unwrap();
+    // Leave a newer event beyond the retention ceiling.
+    titled_record(&repository, variants, "Third").await;
+    sqlx::query("UPDATE domain_events SET occurred_at=now()-interval '200 days'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE event_consumers SET watermark=(SELECT max(sequence) FROM domain_events)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    repository
+        .purge_domain_events_batch("90".parse().unwrap(), 1000)
+        .await
+        .unwrap();
+    let remaining: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM domain_events WHERE event_type='record.unpublished.v1'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(remaining, 0);
+    let page = repository
+        .extension_withdrawn_records(variants.0, Some(channel), None, None, 1)
+        .await
+        .unwrap();
+    assert_eq!(page["history_purged"], true);
+    assert_eq!(page["records"][0]["record_id"], json!(first));
+    assert_eq!(page["records"][0]["cause"], "manual");
+    let next = repository
+        .extension_withdrawn_records(
+            variants.0,
+            Some(channel),
+            None,
+            page["next_cursor"].as_str(),
+            16,
+        )
+        .await
+        .unwrap();
+    assert_eq!(next["records"].as_array().unwrap().len(), 1);
+    assert_eq!(next["records"][0]["record_id"], json!(second));
+    assert_eq!(next["records"][0]["cause"], "record_deleted");
+    let done = repository
+        .extension_withdrawn_records(
+            variants.0,
+            Some(channel),
+            None,
+            next["next_cursor"].as_str(),
+            16,
+        )
+        .await
+        .unwrap();
+    assert_eq!(done["records"], json!([]));
+    assert_eq!(done["history_purged"], false);
+    let unrelated = repository
+        .extension_withdrawn_records(variants.0, Some(other), None, None, 16)
+        .await
+        .unwrap();
+    assert_eq!(unrelated["records"], json!([]));
+    let selected = repository
+        .extension_withdrawn_records(
+            variants.0,
+            None,
+            Some((&[second], Uuid::new_v4())),
+            None,
+            16,
+        )
+        .await
+        .unwrap();
+    assert_eq!(selected["records"].as_array().unwrap().len(), 1);
+    assert_eq!(selected["records"][0]["reason"], "deleted");
+}
+
 /// Drains operation tasks until no run is pending, waiting out retries
 /// scheduled slightly in the future.
 async fn drain_operations(
