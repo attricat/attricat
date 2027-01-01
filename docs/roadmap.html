@@ -55,12 +55,19 @@
   <body>
     <main>
       <header>
-        <span class="status">Internal planning roadmap, reviewed 2026-11-02</span>
+        <span class="status">Internal planning roadmap · Platform update for v1.56.1</span>
         <h1>Attricat PIM / DAM foundations</h1>
-        <p class="lede">The versioned EAV core is a sound PIM kernel, and most of the primitives this roadmap first called for now exist at least in part. This is where each one stands against the code, and what is still missing. 1.0 stabilizes what exists, so none of the gaps below are 1.0 commitments.</p>
+        <p class="lede">The next operational priority is to restore a deployment from a single backup. Workspace exports let people take their data with them, but an export of an active workspace is not a point-in-time snapshot.</p>
       </header>
 
       <aside class="principle"><strong>Design rule:</strong> add durable domain primitives before building product workflows on top of them. Hierarchical contexts, workspaces and channel publication now follow it; rights and richer renditions are the largest primitives left if DAM is a target.</aside>
+
+      <h2>Next: coordinated backup and restore</h2>
+      <section class="grid">
+        <article class="card platform"><div class="priority">First milestone</div><h3>Pause writes across the deployment</h3><p>Block new writes to PostgreSQL and private object storage, then drain in-flight writes from every replica, worker, extension and operator tool. Prove that reads continue and a crash cannot silently reopen writes.</p></article>
+        <article class="card platform"><div class="priority">Not shipped</div><h3>Capture and verify one backup</h3><p>Capture the database and objects under the same write pause. Verify the manifest, versions and checksums. An interrupted capture must never produce an apparently complete backup.</p></article>
+        <article class="card platform"><div class="priority">Release gate</div><h3>Rehearse recovery</h3><p>Restore into an empty, offline database and bucket. Check records, file bytes and extension artifacts through the API. Test corruption and interruption before relying on <a href="https://github.com/attricat/attricat/issues/275">coordinated recovery (#275)</a>.</p></article>
+      </section>
 
       <h2>Foundation</h2>
       <section class="grid">
@@ -115,7 +122,7 @@
       <section class="grid">
         <article class="card platform"><div class="priority">Not implemented</div><h3>Declarative projections</h3><p>Only the built-in <code>preview</code> exists, rebuilt during writes. Named, versioned projections and repair or backfill operations do not.</p></article>
         <article class="card platform"><div class="priority">Partial</div><h3>Context-aware query DSL</h3><p>Typed filters, sort, relationship filters and facets, and explicit context selection. Missing: ranked full-text search (matching is trigram and <code>ILIKE</code>) and facets on scalar values.</p></article>
-        <article class="card platform"><div class="priority">Partial</div><h3>Bulk import/export jobs</h3><p>Connector jobs, idempotent checkpointed runs, dry runs and per-intent outcomes, through extensions. Missing in the engine: import staging, field mapping, validation reports and a partial-failure policy.</p></article>
+        <article class="card platform"><div class="priority">Partial</div><h3>Bulk import/export jobs</h3><p>The CSV extension replaces built-in CSV import and export. Host API 1.9 lets extensions match, link and write records in bulk and export a complete search result. Connector jobs support checkpoints, dry runs and per-intent outcomes.</p></article>
         <article class="card platform"><div class="priority">Partial</div><h3>Outbox and change feed</h3><p>A transactional outbox, retried deliveries with dead-letter replay, and a sequence-ordered feed for extensions. Extensions can receive inbound webhooks. Missing: outbound webhook delivery and a public change feed. Delivery order is not guaranteed.</p></article>
         <article class="card platform"><div class="priority">Partial</div><h3>Client concurrency contract</h3><p>An optional <code>expected_updated_at</code> gives <code>409 stale_record</code>, required for status edits. Missing: <code>If-Match</code> on writes, and idempotency on core record commands; runs have it.</p></article>
       </section>
@@ -141,7 +148,7 @@
         <article class="card foundation"><div class="priority">Implemented</div><h3>Expose the source scope</h3><p>Resolved preview reads return both the requested context and the context that supplied each value, making overrides and inheritance explicit.</p></article>
       </section>
 
-      <footer>Checked against the code on 2026-11-02, by reading it. Evidence: <code>apps/api/migrations/</code>, <code>crates/repository/src/repository/</code>, <code>crates/workers/src/file_worker.rs</code>, <code>docs/database.md</code>, and <code>docs/eventing.md</code>.</footer>
+      <footer>Recovery and connector updates: v1.56.1, <code>docs/workspace-exports.md</code> and <code>docs/extensions.md</code>. Original foundation review (2026-11-02): <code>apps/api/migrations/</code>, <code>crates/repository/src/repository/</code>, <code>crates/workers/src/file_worker.rs</code>, <code>docs/database.md</code>, and <code>docs/eventing.md</code>.</footer>
     </main>
   </body>
 </html>
