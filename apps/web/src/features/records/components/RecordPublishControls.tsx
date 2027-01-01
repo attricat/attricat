@@ -5,6 +5,10 @@ import { navigationRoutes } from '../../../components/navigation';
 import { RouterLink } from '../../../components/RouterLink';
 import { publicationStatuses } from '../constants';
 import { publicationReadinessText } from '../checkViolations';
+import {
+  approvalLapsed,
+  publicationStatusLabelKey,
+} from '../publicationStatus';
 import { compactIconSize } from '../../../components/iconSizes';
 import { useInstantFormat } from '../../../time/useInstantFormat';
 import type { RecordPublications } from './useRecordPublications';
@@ -28,7 +32,7 @@ export const RecordPublishControls = ({
   const readinessText = readiness && publicationReadinessText(readiness);
   const published = publication?.status === publicationStatuses.published;
   const statusLabel = publication
-    ? t(`records.publication.${publication.status}`)
+    ? t(publicationStatusLabelKey(publication))
     : t('records.publication.channelDisabled');
   const statusDescription = !publication ? (
     <Trans
@@ -51,7 +55,9 @@ export const RecordPublishControls = ({
         publishedAt: formatWithUtc(publication.published_at),
       })
     )
-  ) : published ? null : (
+  ) : published ? null : approvalLapsed(publication) ? (
+    t('records.publication.approvalLapsedDescription')
+  ) : (
     t('records.publication.notPublishedDescription')
   );
   return (

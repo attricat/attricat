@@ -136,7 +136,12 @@ Core types are constants in `api::domain_events` and currently include:
     required rules or `require_valid_record`, so only that channel's
     publication was withdrawn.
   - `context_changed`: the channel context was changed or deleted.
-  - `record_deleted`: the record was deleted.
+  - `record_deleted`: the record was deleted. Emitted for every channel the
+    record was ever published to, also where its approval was already withdrawn.
+
+  `manual` can follow `record_changed` or `context_changed` for the same
+  channel without a publication in between: a person took down a version an
+  exporter may have kept live.
 
   A record edit also records its publication outcome under `publication` in
   the edit event's `metadata` and in its audit row's metadata. It is either

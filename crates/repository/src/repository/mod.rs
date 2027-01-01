@@ -827,10 +827,6 @@ impl AttricatRepository {
     }
 }
 
-/// Why a record's publications are reconciled when one of its mutations is
-/// staged, and the reason recorded when that withdraws them.
-const RECORD_CHANGED_REASON: &str = "record_changed";
-
 /// The audit action of every workflow action's mutation.
 pub(super) const WORKFLOW_AUDIT_ACTION: &str = "workflow.execute";
 
@@ -1390,7 +1386,11 @@ impl AttricatRepository {
         }
         self.ensure_task_fence(transaction).await?;
         let retained = self
-            .reconcile_record_publication(transaction, event.aggregate_id, RECORD_CHANGED_REASON)
+            .reconcile_record_publication(
+                transaction,
+                event.aggregate_id,
+                crate::domain_events::UNPUBLISHED_RECORD_CHANGED,
+            )
             .await?;
         let publication_metadata = match retained {
             Some(retained) => serde_json::json!({
@@ -1400,7 +1400,7 @@ impl AttricatRepository {
             }),
             None => serde_json::json!({
                 "disposition": "withdrawn",
-                "reason": RECORD_CHANGED_REASON,
+                "reason": crate::domain_events::UNPUBLISHED_RECORD_CHANGED,
             }),
         };
         event.metadata["publication"] = publication_metadata.clone();

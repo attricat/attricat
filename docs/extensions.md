@@ -1785,11 +1785,11 @@ unpublished), in event order. A run confined to selected records gets each
 selected record's latest withdrawal instead, paged by record with `more`; its
 cursor keeps the channel's position, so it never hides other records'
 withdrawals from later runs, and another run starts its selection again.
-Deleting a record unpublishes it from every
-channel it was live in, reported with reason `deleted`, so a record never
-published in the channel is never reported. Without a channel every
+Deleting a record is reported with reason `deleted` to every channel it was
+ever published to, also when an edit had already withdrawn its approval; a
+record never published in the channel is never reported. Without a channel every
 unpublication and deletion is listed. Items come as `{record_id, reason,
-record_revision, occurred_at}`, with a `next_cursor` bound to the blueprint and
+cause, record_revision, occurred_at}`, with a `next_cursor` bound to the blueprint and
 channel and `more`. An empty cursor starts at the oldest change. Persist the
 cursor (for example in extension storage, per job and channel) to continue
 where the last run stopped. The feed ends at the committed end of the event
@@ -1803,6 +1803,18 @@ deleted events, so finish that work before saving it: a later run is not told
 again. A first run, from an empty cursor, reports it too. Change-triggered
 jobs skip a tick instead when a write holds that boundary for more than two
 seconds.
+
+`reason` is `unpublished` or `deleted`. `cause` is the
+[`record.unpublished.v1` reason](eventing.md) behind it: `manual`,
+`record_changed`, `checks_failed`, `context_changed` or `record_deleted`, or
+`null` when the event recorded none. By default every edit of a published
+record withdraws its approval, so an exporter that removes every reported item
+takes a live listing down for a corrected typo. Exporters should remove items
+for `manual`, `checks_failed`, `record_deleted` and any cause they do not know,
+and for `record_changed` and `context_changed` leave the last approved version
+live and the mapping as it is: publishing the record again pushes the new
+version. Someone can still unpublish such a record or delete it, and either is
+reported with its own cause.
 
 `api.call("connector.scope.v1", "{}")` returns the run's job, blueprint,
 revision, context, channel, connection and mode, or `null` outside connector
@@ -2111,10 +2123,17 @@ connector_jobs:
     operation_id: export
     connection: shop-eu
     trigger:
-      events: [record.updated.v1, attribute_value.changed.v1]
+      events: [record.published.v1, record.unpublished.v1]
       debounce_seconds: 30
     input: {}
 ```
+
+A record is exported once it is published, and an edit withdraws its approval,
+so a trigger needs `record.published.v1` to export edits when they are
+approved, and `record.unpublished.v1` to withdraw unpublished and deleted
+records. Add `record.updated.v1`, `attribute_value.changed.v1` and
+`relationship.changed.v1` when the blueprint keeps publications after trusted
+edits (`retain_on_edit_roles`) or the rows embed related records.
 
 A trigger starts a run once the newest matching event of the blueprint's
 records is `debounce_seconds` old, or once the oldest pending change is ten

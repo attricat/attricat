@@ -199,7 +199,7 @@ impl Table {
                 after_id("c.id")
             ),
             Self::Publications => format!(
-                "SELECT p.record_id::text || ' ' || p.context_id::text, jsonb_build_object('record_id', p.record_id, 'context_id', p.context_id, 'context', c.code, 'published_at', p.published_at, 'published_by_user_id', p.published_by_user_id) FROM record_channel_publications p JOIN attribute_contexts c ON c.workspace_id = $1 AND c.id = p.context_id WHERE p.workspace_id = $1 AND {} AND {} ORDER BY p.record_id, p.context_id LIMIT $3",
+                "SELECT p.record_id::text || ' ' || p.context_id::text, jsonb_build_object('record_id', p.record_id, 'context_id', p.context_id, 'context', c.code, 'published_at', p.published_at, 'published_by_user_id', p.published_by_user_id, 'withdrawn_reason', p.withdrawn_reason) FROM record_channel_publications p JOIN attribute_contexts c ON c.workspace_id = $1 AND c.id = p.context_id WHERE p.workspace_id = $1 AND {} AND {} ORDER BY p.record_id, p.context_id LIMIT $3",
                 live("p.record_id"),
                 after_pair("p.record_id", "p.context_id", "uuid")
             ),

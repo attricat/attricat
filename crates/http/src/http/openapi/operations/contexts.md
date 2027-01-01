@@ -58,6 +58,8 @@ Read several records' publication status
 
 Unpublish a record from a channel
 
+Takes `{"context_id": "…"}`. Also works after a change to the record or its context ended the approval (`withdrawn_reason` is `record_changed` or `context_changed`), so exporters take down a version they kept live. `404` when there is nothing to unpublish.
+
 ## POST /records/{record_id}/publications/publish-all
 
 Publish a record to every channel

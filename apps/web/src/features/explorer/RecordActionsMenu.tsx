@@ -17,7 +17,7 @@ import { ExtensionActionMenuItems } from '../extensions/ExtensionActions';
 import { useOfferedActions } from '../extensions/useOfferedActions';
 import { useExplorerActionStates } from '../extensions/explorerFieldNotesContext';
 import { extensionOutlets } from '../extensions/constants';
-import { publicationStatuses } from '../records/constants';
+import { canUnpublish } from '../records/publicationStatus';
 
 type Props = {
   blueprintId: string;
@@ -139,7 +139,7 @@ export const RecordActionsMenu = ({
           >
             {t('records.publish')}
           </ActionMenuItem>
-          {publication.status !== publicationStatuses.notPublished && (
+          {canUnpublish(publication) && (
             <ActionMenuItem
               disabled={unpublishing}
               icon={Undo2Icon}

@@ -5,7 +5,11 @@ use super::checks::{
 };
 use super::record_values::RecordValues;
 use super::*;
-use crate::domain_events::{RECORD_PUBLISHED_V1, RECORD_UNPUBLISHED_V1, RecordPublicationV1};
+use crate::domain_events::{
+    APPROVAL_LAPSED_REASONS, RECORD_PUBLISHED_V1, RECORD_UNPUBLISHED_V1, RecordPublicationV1,
+    UNPUBLISHED_CHECKS_FAILED, UNPUBLISHED_CONTEXT_CHANGED, UNPUBLISHED_MANUAL,
+    UNPUBLISHED_RECORD_DELETED,
+};
 use crate::persistence_rows::{Db, IntoDomain};
 use attricat_validation::predicate::Predicate;
 use chrono::Utc;
@@ -380,7 +384,7 @@ impl AttricatRepository {
         }
         let workspace_id = self.workspace_id.0;
         Ok(sqlx::query_as::<_, Db<RecordPublicationStatus>>(
-            "SELECT c.context_id, a.code AS context_code, CASE WHEN p.published_at IS NULL THEN 'not_published' ELSE 'published' END AS status, p.published_at, p.published_by_user_id, (SELECT COALESCE(NULLIF(u.display_name, ''), u.email) FROM users u WHERE u.id = p.published_by_user_id) AS published_by_name FROM publication_channels c JOIN attribute_contexts a ON a.workspace_id = c.workspace_id AND a.id = c.context_id LEFT JOIN record_channel_publications p ON p.workspace_id = c.workspace_id AND p.record_id = $2 AND p.context_id = c.context_id WHERE c.workspace_id = $1 AND c.enabled ORDER BY a.code",
+            "SELECT c.context_id, a.code AS context_code, CASE WHEN p.published_at IS NULL THEN 'not_published' ELSE 'published' END AS status, p.published_at, p.published_by_user_id, (SELECT COALESCE(NULLIF(u.display_name, ''), u.email) FROM users u WHERE u.id = p.published_by_user_id) AS published_by_name, CASE WHEN p.published_at IS NULL THEN p.withdrawn_reason END AS withdrawn_reason FROM publication_channels c JOIN attribute_contexts a ON a.workspace_id = c.workspace_id AND a.id = c.context_id LEFT JOIN record_channel_publications p ON p.workspace_id = c.workspace_id AND p.record_id = $2 AND p.context_id = c.context_id WHERE c.workspace_id = $1 AND c.enabled ORDER BY a.code",
         )
         .bind(workspace_id)
         .bind(record_id)
@@ -408,9 +412,10 @@ impl AttricatRepository {
                 Option<DateTime<Utc>>,
                 Option<Uuid>,
                 Option<String>,
+                Option<String>,
             ),
         >(
-            "SELECT r.id, c.context_id, a.code, p.published_at, p.published_by_user_id, (SELECT COALESCE(NULLIF(u.display_name, ''), u.email) FROM users u WHERE u.id = p.published_by_user_id) FROM records r LEFT JOIN (publication_channels c JOIN attribute_contexts a ON a.workspace_id = c.workspace_id AND a.id = c.context_id) ON c.workspace_id = r.workspace_id AND c.enabled LEFT JOIN record_channel_publications p ON p.workspace_id = c.workspace_id AND p.record_id = r.id AND p.context_id = c.context_id WHERE r.workspace_id = $1 AND r.id = ANY($2) AND r.deleted_at IS NULL ORDER BY r.id, a.code",
+            "SELECT r.id, c.context_id, a.code, p.published_at, p.published_by_user_id, (SELECT COALESCE(NULLIF(u.display_name, ''), u.email) FROM users u WHERE u.id = p.published_by_user_id), CASE WHEN p.published_at IS NULL THEN p.withdrawn_reason END FROM records r LEFT JOIN (publication_channels c JOIN attribute_contexts a ON a.workspace_id = c.workspace_id AND a.id = c.context_id) ON c.workspace_id = r.workspace_id AND c.enabled LEFT JOIN record_channel_publications p ON p.workspace_id = c.workspace_id AND p.record_id = r.id AND p.context_id = c.context_id WHERE r.workspace_id = $1 AND r.id = ANY($2) AND r.deleted_at IS NULL ORDER BY r.id, a.code",
         )
         .bind(self.workspace_id.0)
         .bind(record_ids)
@@ -425,6 +430,7 @@ impl AttricatRepository {
             published_at,
             published_by_user_id,
             published_by_name,
+            withdrawn_reason,
         ) in rows
         {
             let record = statuses.entry(record_id).or_default();
@@ -441,6 +447,7 @@ impl AttricatRepository {
                     published_at,
                     published_by_user_id,
                     published_by_name,
+                    withdrawn_reason,
                 });
             }
         }
@@ -579,7 +586,7 @@ impl AttricatRepository {
         )
         .await?;
         let published_at = chrono::Utc::now();
-        sqlx::query("INSERT INTO record_channel_publications (workspace_id, record_id, context_id, published_at, published_by_user_id) SELECT $1, record.id, channel.id, $4, $5 FROM UNNEST($2::uuid[]) AS record(id) CROSS JOIN UNNEST($3::uuid[]) AS channel(id) ON CONFLICT (workspace_id, record_id, context_id) DO UPDATE SET published_at = EXCLUDED.published_at, published_by_user_id = EXCLUDED.published_by_user_id")
+        sqlx::query("INSERT INTO record_channel_publications (workspace_id, record_id, context_id, published_at, published_by_user_id) SELECT $1, record.id, channel.id, $4, $5 FROM UNNEST($2::uuid[]) AS record(id) CROSS JOIN UNNEST($3::uuid[]) AS channel(id) ON CONFLICT (workspace_id, record_id, context_id) DO UPDATE SET published_at = EXCLUDED.published_at, published_by_user_id = EXCLUDED.published_by_user_id, withdrawn_reason = NULL")
             .bind(workspace_id)
             .bind(&record_ids)
             .bind(&channel_ids)
@@ -614,6 +621,9 @@ impl AttricatRepository {
         })
     }
 
+    /// Withdraws the record's approval in a channel. An approval an edit or a
+    /// context change already ended can be withdrawn too: an exporter may have
+    /// kept the approved version live, and the event tells it to take it down.
     pub async fn unpublish_record(
         &self,
         record_id: Uuid,
@@ -622,8 +632,8 @@ impl AttricatRepository {
         let workspace_id = self.workspace_id.0;
         let mut tx = self.pool.begin().await?;
         self.lock_record(&mut tx, record_id).await?;
-        let updated = sqlx::query("UPDATE record_channel_publications SET published_at = NULL, published_by_user_id = NULL WHERE workspace_id = $1 AND record_id = $2 AND context_id = $3 AND published_at IS NOT NULL")
-            .bind(workspace_id).bind(record_id).bind(context_id).execute(&mut *tx).await?;
+        let updated = sqlx::query("UPDATE record_channel_publications SET published_at = NULL, published_by_user_id = NULL, withdrawn_reason = $4 WHERE workspace_id = $1 AND record_id = $2 AND context_id = $3 AND (published_at IS NOT NULL OR withdrawn_reason = ANY($5))")
+            .bind(workspace_id).bind(record_id).bind(context_id).bind(UNPUBLISHED_MANUAL).bind(APPROVAL_LAPSED_REASONS).execute(&mut *tx).await?;
         if updated.rows_affected() == 0 {
             return Err(RepositoryError::NotFound("active record publication"));
         }
@@ -635,7 +645,7 @@ impl AttricatRepository {
                 context_id,
                 published_at: None,
                 published_by_user_id: None,
-                reason: Some("manual"),
+                reason: Some(UNPUBLISHED_MANUAL),
             },
         )
         .await
@@ -805,11 +815,12 @@ impl AttricatRepository {
             return Ok(Vec::new());
         }
         let mut contexts: Vec<Uuid> = sqlx::query_scalar(
-            "UPDATE record_channel_publications SET published_at = NULL, published_by_user_id = NULL WHERE workspace_id = $1 AND record_id = $2 AND context_id = ANY($3) AND published_at IS NOT NULL RETURNING context_id",
+            "UPDATE record_channel_publications SET published_at = NULL, published_by_user_id = NULL, withdrawn_reason = $4 WHERE workspace_id = $1 AND record_id = $2 AND context_id = ANY($3) AND published_at IS NOT NULL RETURNING context_id",
         )
         .bind(workspace_id)
         .bind(record_id)
         .bind(&failing)
+        .bind(UNPUBLISHED_CHECKS_FAILED)
         .fetch_all(&mut **tx)
         .await?;
         contexts.sort_unstable();
@@ -822,7 +833,7 @@ impl AttricatRepository {
                     context_id,
                     None,
                     None,
-                    Some("checks_failed"),
+                    Some(UNPUBLISHED_CHECKS_FAILED),
                 )
             })
             .collect();
@@ -838,10 +849,11 @@ impl AttricatRepository {
     ) -> Result<(), RepositoryError> {
         let workspace_id = self.workspace_id.0;
         let contexts: Vec<Uuid> = sqlx::query_scalar(
-            "UPDATE record_channel_publications SET published_at = NULL, published_by_user_id = NULL WHERE workspace_id = $1 AND record_id = $2 AND published_at IS NOT NULL RETURNING context_id",
+            "UPDATE record_channel_publications SET published_at = NULL, published_by_user_id = NULL, withdrawn_reason = $3 WHERE workspace_id = $1 AND record_id = $2 AND published_at IS NOT NULL RETURNING context_id",
         )
         .bind(workspace_id)
         .bind(record_id)
+        .bind(reason)
         .fetch_all(&mut **tx)
         .await?;
         let events = contexts
@@ -860,6 +872,40 @@ impl AttricatRepository {
         self.enqueue_events(tx, events).await
     }
 
+    /// Drops a deleted record's publications and reports the deletion to every
+    /// channel it was ever published to, also where its approval was already
+    /// withdrawn: an exporter may keep the last approved version live after an
+    /// edit, and the deletion is its only sign to close the item out.
+    pub(crate) async fn close_record_publications(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        record_id: Uuid,
+    ) -> Result<(), RepositoryError> {
+        let mut contexts: Vec<Uuid> = sqlx::query_scalar(
+            "DELETE FROM record_channel_publications WHERE workspace_id = $1 AND record_id = $2 RETURNING context_id",
+        )
+        .bind(self.workspace_id.0)
+        .bind(record_id)
+        .fetch_all(&mut **tx)
+        .await?;
+        contexts.sort_unstable();
+        let events = contexts
+            .into_iter()
+            .map(|context_id| {
+                self.publication_event(
+                    RECORD_UNPUBLISHED_V1,
+                    record_id,
+                    context_id,
+                    None,
+                    None,
+                    Some(UNPUBLISHED_RECORD_DELETED),
+                )
+            })
+            .collect();
+        self.enqueue_events(tx, events).await?;
+        Ok(())
+    }
+
     pub(crate) async fn clear_context_publications(
         &self,
         tx: &mut Transaction<'_, Postgres>,
@@ -867,10 +913,11 @@ impl AttricatRepository {
     ) -> Result<(), RepositoryError> {
         let workspace_id = self.workspace_id.0;
         let records: Vec<Uuid> = sqlx::query_scalar(
-            "UPDATE record_channel_publications SET published_at = NULL, published_by_user_id = NULL WHERE workspace_id = $1 AND context_id = $2 AND published_at IS NOT NULL RETURNING record_id",
+            "UPDATE record_channel_publications SET published_at = NULL, published_by_user_id = NULL, withdrawn_reason = $3 WHERE workspace_id = $1 AND context_id = $2 AND published_at IS NOT NULL RETURNING record_id",
         )
         .bind(workspace_id)
         .bind(context_id)
+        .bind(UNPUBLISHED_CONTEXT_CHANGED)
         .fetch_all(&mut **tx)
         .await?;
         for records in records.chunks(UNPUBLISH_EVENT_BATCH) {
@@ -883,7 +930,7 @@ impl AttricatRepository {
                         context_id,
                         None,
                         None,
-                        Some("context_changed"),
+                        Some(UNPUBLISHED_CONTEXT_CHANGED),
                     )
                 })
                 .collect();
@@ -924,7 +971,7 @@ impl AttricatRepository {
             .and_then(|audit| audit.actor_user_id)
             .ok_or(RepositoryError::PublicationActorRequired)?;
         let published_at = chrono::Utc::now();
-        sqlx::query("INSERT INTO record_channel_publications (workspace_id, record_id, context_id, published_at, published_by_user_id) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (workspace_id, record_id, context_id) DO UPDATE SET published_at = EXCLUDED.published_at, published_by_user_id = EXCLUDED.published_by_user_id")
+        sqlx::query("INSERT INTO record_channel_publications (workspace_id, record_id, context_id, published_at, published_by_user_id) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (workspace_id, record_id, context_id) DO UPDATE SET published_at = EXCLUDED.published_at, published_by_user_id = EXCLUDED.published_by_user_id, withdrawn_reason = NULL")
             .bind(workspace_id).bind(record_id).bind(context_id).bind(published_at).bind(actor).execute(&mut **tx).await?;
         let published_by_name = sqlx::query_scalar(
             "SELECT COALESCE(NULLIF(display_name, ''), email) FROM users WHERE id = $1",
@@ -939,6 +986,7 @@ impl AttricatRepository {
             published_at: Some(published_at),
             published_by_user_id: Some(actor),
             published_by_name,
+            withdrawn_reason: None,
         })
     }
 

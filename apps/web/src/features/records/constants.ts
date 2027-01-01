@@ -188,6 +188,14 @@ export const publicationStatuses = {
   published: 'published',
 } as const;
 
+/** Why a record's approval in a channel ended. */
+export const publicationWithdrawnReasons = {
+  manual: 'manual',
+  recordChanged: 'record_changed',
+  checksFailed: 'checks_failed',
+  contextChanged: 'context_changed',
+} as const;
+
 /** Whether a search's results share one blueprint version. */
 export const resultVersionScopeKinds = {
   empty: 'empty',

@@ -100,7 +100,50 @@ async fn channel_publication_is_authorized_and_record_changes_withdraw_approval(
     assert_eq!(statuses["items"][0]["status"], "not_published");
     assert!(statuses["items"][0]["published_at"].is_null());
     assert!(statuses["items"][0]["published_by_user_id"].is_null());
+    assert_eq!(statuses["items"][0]["withdrawn_reason"], "record_changed");
 
+    // The edit only ended the approval, so a person can still unpublish the
+    // record, once, for exporters that kept the approved version live.
+    let unpublish = || {
+        client
+            .post(format!(
+                "{base_url}/records/{record_id}/publications/unpublish"
+            ))
+            .json(&json!({ "context_id": context_id }))
+    };
+    unpublish()
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    let statuses = client
+        .get(format!("{base_url}/records/{record_id}/publications"))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap();
+    assert_eq!(statuses["items"][0]["status"], "not_published");
+    assert_eq!(statuses["items"][0]["withdrawn_reason"], "manual");
+    assert_eq!(
+        unpublish().send().await.unwrap().status(),
+        StatusCode::NOT_FOUND
+    );
+
+    let republished = publish()
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap();
+    assert!(republished["withdrawn_reason"].is_null());
     publish().send().await.unwrap().error_for_status().unwrap();
     client
         .put(format!("{base_url}/contexts/{context_id}"))
@@ -121,6 +164,7 @@ async fn channel_publication_is_authorized_and_record_changes_withdraw_approval(
         .await
         .unwrap();
     assert_eq!(statuses["items"][0]["status"], "not_published");
+    assert_eq!(statuses["items"][0]["withdrawn_reason"], "context_changed");
 
     client
         .delete(format!("{base_url}/records/{record_id}"))

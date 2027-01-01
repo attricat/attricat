@@ -308,6 +308,7 @@ domain_row!(RecordPublicationStatus {
     published_at,
     published_by_user_id,
     published_by_name,
+    withdrawn_reason,
 });
 domain_row!(RecordAuditChange {
     audit_event_id,

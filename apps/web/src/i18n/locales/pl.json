@@ -1003,6 +1003,8 @@
     "publication": {
       "actionsDescription": "Publikacja zatwierdza ten rekord do eksportu w kanale. Edycja rekordu wycofuje to zatwierdzenie do czasu ponownej publikacji.",
       "not_published": "Nieopublikowano",
+      "approvalLapsed": "Zmieniono od zatwierdzenia",
+      "approvalLapsedDescription": "Rekord lub jego kontekst zmienił się po publikacji, więc wymaga ponownego zatwierdzenia. W miejscu docelowym może nadal być widoczna ostatnia zatwierdzona wersja. Opublikuj, aby zatwierdzić zmiany, albo cofnij publikację, aby wycofać rekord.",
       "notPublishedDescription": "Ten rekord nie jest jeszcze zatwierdzony do eksportu w tym kanale.",
       "published": "Opublikowano",
       "publishedDetails": "Opublikowano {{publishedAt}} przez {{publishedBy}}",

@@ -17,6 +17,7 @@ import {
   generatedSequenceResets,
   movementDirections,
   publicationStatuses,
+  publicationWithdrawnReasons,
   recordBatchOperations,
   resultVersionScopeKinds,
   approvalEndReasons,
@@ -281,6 +282,7 @@ export const recordPublicationStatusSchema = z.object({
   published_at: z.string().datetime().nullable(),
   published_by_user_id: uuidSchema.nullable(),
   published_by_name: z.string().nullable().optional(),
+  withdrawn_reason: z.enum(publicationWithdrawnReasons).nullable().optional(),
 });
 export const recordPublicationReadinessSchema = z.object({
   context_id: uuidSchema,

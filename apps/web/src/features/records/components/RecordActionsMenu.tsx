@@ -28,6 +28,7 @@ import {
 } from '../../../components/systemIcons';
 import { publicationStatuses } from '../constants';
 import { publicationReadinessText } from '../checkViolations';
+import { canUnpublish } from '../publicationStatus';
 import type { RecordPublications } from './useRecordPublications';
 import { ActionMenuCloseContext } from '../../extensions/actions';
 import { useActionMenuAnchor } from '../../extensions/useActionMenuAnchor';
@@ -247,17 +248,16 @@ export const RecordActionsMenu = ({
           {t('records.publishAllChannels')}
         </ActionMenuItem>
       )}
-      {publications &&
-        publication?.status === publicationStatuses.published && (
-          <ActionMenuItem
-            disabled={publications.isPending}
-            icon={Undo2Icon}
-            onClick={choose(publications.unpublish)}
-            tone="reversal"
-          >
-            {t('records.unpublish')}
-          </ActionMenuItem>
-        )}
+      {publications && publication && canUnpublish(publication) && (
+        <ActionMenuItem
+          disabled={publications.isPending}
+          icon={Undo2Icon}
+          onClick={choose(publications.unpublish)}
+          tone="reversal"
+        >
+          {t('records.unpublish')}
+        </ActionMenuItem>
+      )}
       {canDelete && <Divider />}
       {canDelete && (
         <ActionMenuItem

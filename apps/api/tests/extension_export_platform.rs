@@ -1005,6 +1005,60 @@ async fn publish(pool: &sqlx::PgPool, record_id: Uuid, channel: Uuid) {
         .unwrap();
 }
 
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn withdrawals_say_whether_an_edit_or_a_deletion_caused_them(pool: sqlx::PgPool) {
+    let repository = workspace_repository(&pool).await;
+    let channel = child_channel(&repository, &pool, "marketplace").await;
+    let variants = published_blueprint(&repository, VARIANT_BLUEPRINT).await;
+    let record = titled_record(&repository, variants, "Blue / M").await;
+    let never_published = titled_record(&repository, variants, "Red / M").await;
+    publish(&pool, record, channel).await;
+    let withdrawn = |channel: Option<Uuid>, cursor: Option<String>| {
+        let repository = repository.clone();
+        async move {
+            repository
+                .extension_withdrawn_records(variants.0, channel, None, cursor.as_deref(), 16)
+                .await
+                .unwrap()
+        }
+    };
+
+    // An edit only withdraws the approval, so an exporter can tell it from a
+    // person's unpublish and keep the approved version live.
+    set_title(&repository, record, "Navy / M").await;
+    let edited = withdrawn(Some(channel), None).await;
+    assert_eq!(edited["records"].as_array().unwrap().len(), 1, "{edited}");
+    assert_eq!(edited["records"][0]["reason"], "unpublished");
+    assert_eq!(edited["records"][0]["cause"], "record_changed");
+
+    // A person can still take that version down, although no approval is left.
+    let cursor = edited["next_cursor"].as_str().map(str::to_owned);
+    repository.unpublish_record(record, channel).await.unwrap();
+    let unpublished = withdrawn(Some(channel), cursor).await;
+    assert_eq!(
+        unpublished["records"].as_array().unwrap().len(),
+        1,
+        "{unpublished}"
+    );
+    assert_eq!(unpublished["records"][0]["cause"], "manual");
+
+    // So does deleting the record afterwards.
+    let cursor = unpublished["next_cursor"].as_str().map(str::to_owned);
+    repository.delete_record(record).await.unwrap();
+    repository.delete_record(never_published).await.unwrap();
+    let deleted = withdrawn(Some(channel), cursor).await;
+    assert_eq!(deleted["records"].as_array().unwrap().len(), 1, "{deleted}");
+    assert_eq!(deleted["records"][0]["record_id"], json!(record));
+    assert_eq!(deleted["records"][0]["reason"], "deleted");
+    assert_eq!(deleted["records"][0]["cause"], "record_deleted");
+
+    // Without a channel, the deletion event itself carries the cause.
+    let all = withdrawn(None, None).await;
+    let last = all["records"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(last["record_id"], json!(never_published));
+    assert_eq!(last["cause"], "record_deleted");
+}
+
 /// Drains operation tasks until no run is pending, waiting out retries
 /// scheduled slightly in the future.
 async fn drain_operations(
@@ -1140,6 +1194,7 @@ async fn connector_runs_read_resolved_rows_close_out_withdrawals_and_resync(pool
         json!(product_ids[0])
     );
     assert_eq!(checkpoint["withdrawn"][0]["reason"], "unpublished");
+    assert_eq!(checkpoint["withdrawn"][0]["cause"], "manual");
     assert_eq!(
         mapping_status(&pool, product_ids[0]).await.unwrap().0,
         "withdrawn"

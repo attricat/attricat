@@ -10,6 +10,7 @@ import { recordPanelOpenerAttribute } from './constants';
 import { compactIconSize } from '../../components/iconSizes';
 import { EmptyValue } from '../../components/EmptyValue';
 import { publicationStatuses } from '../records/constants';
+import { publicationStatusLabelKey } from '../records/publicationStatus';
 import { SystemTagChips } from '../records/components/SystemTagChips';
 import { visibleSystemTags } from '../records/systemTags';
 import { LabeledIconButton } from '../../components/LabeledIconButton';
@@ -94,7 +95,7 @@ export const PublicationStatusCell = ({
           ? 'success'
           : 'default'
       }
-      label={t(`records.publication.${publication.status}`)}
+      label={t(publicationStatusLabelKey(publication))}
       size="small"
     />
   );
