@@ -85,4 +85,33 @@ describe('findingMessage', () => {
       ),
     ).toBe(`'price' must be one of "cheap"; Condition must be one of "mint"`);
   });
+
+  it.each([
+    [
+      `Every 'parts' record must satisfy the check: 'condition' must be one of "new"`,
+      `Every Parts record must satisfy the check: 'condition' must be one of "new"`,
+    ],
+    [
+      `No 'parts' record may satisfy: 'condition' equal to 'reserved_until' of this record`,
+      `No Parts record may satisfy: 'condition' equal to Reserved until of this record`,
+    ],
+    [
+      `At least 2 'condition' records must reference this record through 'parts' (found 1)`,
+      `At least 2 'condition' records must reference this record through 'parts' (found 1)`,
+    ],
+    [
+      `No 'offer' record matching 'condition' is set may reference this record through 'parts' (found 1)`,
+      `No 'offer' record matching 'condition' is set may reference this record through 'parts' (found 1)`,
+    ],
+  ])(
+    'keeps the codes of other records, which its attributes do not describe',
+    (message, worded) => {
+      expect(
+        findingMessage(message, [
+          ...attributes,
+          { code: 'parts', name: 'Parts', value_type: 'relationship' },
+        ]),
+      ).toBe(worded);
+    },
+  );
 });

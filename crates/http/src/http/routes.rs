@@ -939,29 +939,6 @@ fn records_routes() -> ApiRouter<AppState> {
             "/records/search",
             post(record_reads::search_record_previews),
         )
-        .api_route("/records/export", post(record_imports::export))
-        .api_route(
-            "/record-imports",
-            get(record_imports::list)
-                .post(record_imports::upload)
-                .layer(axum::extract::DefaultBodyLimit::max(
-                    crate::model::MAX_CSV_IMPORT_BYTES,
-                )),
-        )
-        .api_route("/record-imports/{import_id}", get(record_imports::get))
-        .api_route("/record-import-options", get(record_imports::options))
-        .api_route(
-            "/record-imports/{import_id}/preview",
-            post(record_imports::preview),
-        )
-        .api_route(
-            "/record-imports/{import_id}/start",
-            post(record_imports::start),
-        )
-        .api_route(
-            "/record-imports/{import_id}/cancel",
-            post(record_imports::cancel),
-        )
         .api_route("/records/labels", post(record_reads::record_labels))
         .api_route(
             "/records/default-values",

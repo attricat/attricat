@@ -660,6 +660,65 @@ async fn concurrent_approvals_cannot_reserve_the_same_stock(pool: PgPool) {
     server.abort();
 }
 
+/// Runs `write`, a status write that applies a movement, while another
+/// transaction holds the workspace's relationship lock: it must wait for that
+/// lock before it locks `record`, or two such writers can deadlock.
+async fn expect_relationship_lock_first(
+    pool: &PgPool,
+    record: &Value,
+    write: reqwest::RequestBuilder,
+) -> reqwest::Response {
+    let mut held = pool.begin().await.unwrap();
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("relationship-cardinality:{BOOTSTRAP_WORKSPACE_ID}"))
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let write = tokio::spawn(write.send());
+    loop {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        if waiting > 0 {
+            break;
+        }
+        assert!(!write.is_finished(), "the write skipped the lock");
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    sqlx::query("SELECT 1 FROM records WHERE id = $1::uuid FOR UPDATE NOWAIT")
+        .bind(record["id"].as_str().unwrap())
+        .execute(&mut *held)
+        .await
+        .expect("the waiting write holds no record row");
+    held.rollback().await.unwrap();
+    write.await.unwrap().unwrap()
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn an_appended_status_locks_its_movements_in_order(pool: PgPool) {
+    let (fixture, server) = Fixture::new(pool.clone()).await;
+    let steel = fixture.material("Steel").await;
+    fixture.receive(&steel, 10).await;
+    let order = fixture.order(&steel, 6).await;
+    let current = get_json(&fixture.client, fixture.record_url(&order)).await;
+
+    let append = fixture
+        .client
+        .post(format!("{}/values", fixture.record_url(&order)))
+        .json(&json!({
+            "expected_updated_at": current["record"]["updated_at"],
+            "values": [scalar("status", "approved")],
+        }));
+    let response = expect_relationship_lock_first(&pool, &order, append).await;
+    assert!(response.status().is_success(), "{}", response.status());
+    assert_eq!(fixture.applied(&order).await, ["reserve"]);
+    assert_eq!(fixture.stock(&steel).await, stock("10", "6"));
+    server.abort();
+}
+
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn a_production_order_applies_its_lines(pool: PgPool) {
     let (fixture, server) = Fixture::new(pool).await;
@@ -925,5 +984,49 @@ async fn status_movements_share_a_picked_target(pool: PgPool) {
         )
         .await;
     assert_eq!(fixture.stock(&steel).await, stock("10", "0"));
+    server.abort();
+}
+
+/// A write that starts first can wait for the lock of an approval that starts
+/// later, so what the approval applied is dated after the write's own start.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn movements_applied_while_a_write_waited_are_settled(pool: PgPool) {
+    let (fixture, server) = Fixture::new(pool.clone()).await;
+    let steel = fixture.material("Steel").await;
+    fixture.receive(&steel, 10).await;
+    let production = fixture
+        .create(
+            "po_production",
+            json!([scalar("number", "ZP/1"), scalar("status", "draft")]),
+        )
+        .await;
+    let line = |quantity: i64| {
+        json!([
+            relationship("production", &production),
+            relationship("item", &steel),
+            scalar("quantity", quantity)
+        ])
+    };
+    let steel_line = fixture.create("po_material_line", line(8)).await;
+    expect_success(fixture.set_status(&production, "approved").await).await;
+    sqlx::query("UPDATE record_movement_applications SET applied_at = now() + interval '1 hour'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    expect_error(
+        fixture.post("po_material_line", line(1)).await,
+        StatusCode::CONFLICT,
+        "movement_lines_locked",
+    )
+    .await;
+    expect_error(
+        fixture
+            .put(&steel_line, json!({"values": [scalar("quantity", 1)]}))
+            .await,
+        StatusCode::CONFLICT,
+        "movement_immutable",
+    )
+    .await;
     server.abort();
 }

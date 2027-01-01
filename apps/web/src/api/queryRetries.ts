@@ -1,3 +1,4 @@
+import type { UseQueryResult } from '@tanstack/react-query';
 import { z } from 'zod';
 import { httpStatus, isClientErrorStatus } from './httpStatus';
 import { ApiRequestError } from './request';
@@ -23,3 +24,15 @@ export const retryUnlessRefused = (failureCount: number, error: Error) =>
   !(error instanceof z.ZodError) &&
   !isRefusedRequest(error) &&
   failureCount < defaultQueryRetries;
+
+/**
+ * Whether a failed query leaves nothing to show: it never loaded, or the API
+ * now refuses it, such as a record deleted since. When only a refresh could
+ * not be answered, what loaded before stays, along with what the user was
+ * doing with it.
+ */
+export const isUnavailable = ({
+  data,
+  error,
+}: Pick<UseQueryResult, 'data' | 'error'>) =>
+  error !== null && (data === undefined || isRefusedRequest(error));

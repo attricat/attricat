@@ -191,6 +191,21 @@ async fn filters_resolve_to_pinned_records_within_the_limit_and_never_statuses(p
     .unwrap_err();
     assert_eq!(coded(error), "bulk_edit_empty");
 
+    // An edit that sets nothing is not put up for approval.
+    let error = bulk_edits::resolve(
+        &repository,
+        owner(),
+        bootstrap_workspace_id(),
+        json!({"filter": {"blueprint": {"code": "bulk_product"}}, "values": []}),
+        500,
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("each record needs 1 to"),
+        "{error}"
+    );
+
     // A resolved list cannot be smuggled in as a proposal.
     assert!(
         bulk_edits::resolve(

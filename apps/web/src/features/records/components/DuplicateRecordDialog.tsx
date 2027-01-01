@@ -67,9 +67,9 @@ export const DuplicateRecordDialog = ({
       requiredCodes.includes(attribute.code) && attribute.readonly !== true,
   );
   // Until the preview says which values to ask for, confirming would send
-  // none.
-  const loadingFields =
-    preview.isPending || (requiredCodes.length > 0 && form.isPending);
+  // none; nor can it ask for them without the record's form.
+  const fieldsMissing =
+    preview.isPending || (requiredCodes.length > 0 && !form.data);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const duplication = useMutation({
@@ -94,10 +94,10 @@ export const DuplicateRecordDialog = ({
             })
           : t('records.duplicateRecord')
       }
-      error={duplication.error ?? preview.error}
+      error={duplication.error ?? preview.error ?? form.error}
       isPending={duplication.isPending}
       onClose={onClose}
-      confirmDisabled={loadingFields}
+      confirmDisabled={fieldsMissing}
       maxWidth={requiredAttributes.length > 0 ? 'sm' : undefined}
       onConfirm={() => {
         if (!createInstead) {

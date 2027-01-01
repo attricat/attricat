@@ -180,8 +180,6 @@ impl AttricatRepository {
         })
     }
 
-    /// The blueprint's latest revision, read after locking the blueprint
-    /// against a concurrent archive, restore or new revision.
     /// Publication checks that its targets are not archived, and archiving
     /// that no published revision targets the blueprint. Each takes the
     /// workspace row before its check, as its generation advance does later
@@ -197,6 +195,8 @@ impl AttricatRepository {
         Ok(())
     }
 
+    /// The blueprint's latest revision, read after locking the blueprint
+    /// against a concurrent archive, restore or new revision.
     async fn lock_current_blueprint(
         &self,
         transaction: &mut Transaction<'_, Postgres>,

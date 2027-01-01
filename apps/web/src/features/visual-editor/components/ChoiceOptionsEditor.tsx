@@ -7,6 +7,7 @@ import type { ChoiceOption } from '../../records/choices';
 import { ColorSelect } from './ColorSelect';
 import { newChoiceOption } from '../codes';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
+import { isComposing } from '../../../components/isComposing';
 
 /**
  * The options of a choice field. Until the attribute is saved, each code
@@ -103,7 +104,7 @@ export const ChoiceOptionsEditor = ({
             label={t('blueprintVisual.choices.newLabel')}
             onChange={(event) => setLabel(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') {
+              if (event.key === 'Enter' && !isComposing(event)) {
                 event.preventDefault();
                 add();
               }

@@ -4,6 +4,7 @@ import {
   type TextRange,
   type YamlOutline,
 } from '../../components/yamlOutline';
+import { yamlString } from '../../components/yamlSyntax';
 import {
   aliasKey,
   attributePathSeparator,
@@ -100,6 +101,23 @@ export const nameUsages = (
       : [];
   }),
 ];
+
+/**
+ * What to write at a name's `range` to rename it to `name`: in quotes where
+ * the name is a whole unquoted value that YAML would not read as text.
+ */
+export const renamedText = (
+  outline: YamlOutline,
+  range: TextRange,
+  name: string,
+) => {
+  const isWholeScalar = outline.entries.some((entry) =>
+    [entry.range, entry.valueRange].some(
+      (scalar) => scalar?.start === range.start && scalar.end === range.end,
+    ),
+  );
+  return isWholeScalar ? yamlString(name) : name;
+};
 
 const validCode = new RegExp(codePattern);
 

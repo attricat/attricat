@@ -22,7 +22,12 @@ import { definitionCompletions } from './definitionCompletions';
 import { definitionDiagnostics } from './definitionDiagnostics';
 import type { DefinitionFix } from './definitionFixes';
 import { definitionHover } from './definitionHover';
-import { declaredNameAt, nameUsages, renameProblem } from './definitionNames';
+import {
+  declaredNameAt,
+  nameUsages,
+  renamedText,
+  renameProblem,
+} from './definitionNames';
 import type { DefinitionReferences } from './definitionReferences';
 import { definitionSymbols } from './definitionSymbols';
 import {
@@ -201,7 +206,9 @@ const registerProviders = (monaco: Monaco) => {
       current:
         usages.find(({ end, start }) => offset >= start && offset <= end) ??
         declared.declaration,
+      outline,
       ranges: usages.map((range) => toRange(monaco, model, range)),
+      usages,
     };
   };
   monaco.languages.registerReferenceProvider(yamlLanguageId, {
@@ -224,16 +231,16 @@ const registerProviders = (monaco: Monaco) => {
     ) => {
       const usages = usagesAt(model, position);
       if (!usages) return undefined;
-      const problem = renameProblem(
-        scanYaml(model.getValue()),
-        usages.declared,
-        newName,
-      );
+      const { outline } = usages;
+      const problem = renameProblem(outline, usages.declared, newName);
       if (problem) return { edits: [], rejectReason: problem };
       return {
-        edits: usages.ranges.map((range) => ({
+        edits: usages.usages.map((usage) => ({
           resource: model.uri,
-          textEdit: { range, text: newName },
+          textEdit: {
+            range: toRange(monaco, model, usage),
+            text: renamedText(outline, usage, newName),
+          },
           versionId: model.getVersionId(),
         })),
       };

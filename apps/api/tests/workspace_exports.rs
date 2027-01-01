@@ -18,12 +18,13 @@ use api::{
     workspace_export_worker::WorkspaceExportTaskHandler,
 };
 use chrono::Utc;
-use reqwest::multipart::{Form, Part};
+use reqwest::{
+    header::{HeaderMap, HeaderValue},
+    multipart::{Form, Part},
+};
 
 use crate::{
-    record_imports::{
-        CATEGORY, PRODUCT, category, export, export_sorted_by, import_file, owner_in,
-    },
+    extension_blueprint_records::{CATEGORY, PRODUCT, category},
     support,
 };
 use support::*;
@@ -121,6 +122,20 @@ async fn run_exports(
     runs
 }
 
+/// A client of the bootstrap owner in `workspace`.
+fn owner_in(workspace: Uuid) -> Client {
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        "x-attricat-user-id",
+        HeaderValue::from_static(BOOTSTRAP_OWNER_ID),
+    );
+    headers.insert(
+        "x-attricat-workspace-id",
+        workspace.to_string().parse().unwrap(),
+    );
+    Client::builder().default_headers(headers).build().unwrap()
+}
+
 /// Every entry of an archive by name.
 fn entries(archive: &[u8]) -> BTreeMap<String, Vec<u8>> {
     let mut zip = zip::ZipArchive::new(Cursor::new(archive)).expect("a valid ZIP archive");
@@ -178,7 +193,7 @@ async fn upload_image(client: &Client, base: &str, record: &str, name: &str) -> 
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
-async fn an_archive_holds_the_workspace_and_its_csv_imports_back(pool: PgPool) {
+async fn an_archive_holds_the_workspace(pool: PgPool) {
     let store = Arc::new(FakeObjectStore::available());
     let base = start_server(&pool, &store).await;
     let client = authenticated_client();
@@ -331,7 +346,7 @@ async fn an_archive_holds_the_workspace_and_its_csv_imports_back(pool: PgPool) {
     assert!(!readme.contains("{{"), "{readme}");
     let manifest: Value = serde_json::from_slice(&entries["manifest.json"]).unwrap();
     assert_eq!(manifest["format"], "attricat-workspace-export");
-    assert_eq!(manifest["format_version"], 1);
+    assert_eq!(manifest["format_version"], 2);
     assert_eq!(manifest["workspace"]["id"], BOOTSTRAP_WORKSPACE_ID);
     assert_eq!(manifest["counts"]["records"], 5);
     assert_eq!(manifest["counts"]["files"], 1);
@@ -384,39 +399,6 @@ async fn an_archive_holds_the_workspace_and_its_csv_imports_back(pool: PgPool) {
         members
             .iter()
             .any(|member| member["user_id"] == BOOTSTRAP_OWNER_ID)
-    );
-
-    // The CSV files import into an empty workspace and give the same records.
-    let other = create_workspace(&pool, "export-other.example", Some(bootstrap_owner_id())).await;
-    let owner = owner_in(other);
-    expect_status(
-        owner
-            .post(format!("{base}/contexts"))
-            .json(&json!({ "code": "pl", "data": {} }))
-            .send()
-            .await
-            .unwrap(),
-        StatusCode::CREATED,
-    )
-    .await;
-    create_blueprint(&owner, &base, CATEGORY).await;
-    create_blueprint(&owner, &base, PRODUCT).await;
-    let categories =
-        String::from_utf8(entries["csv/ci_category/ci_category-0001.csv"].clone()).unwrap();
-    let product_csv =
-        String::from_utf8(entries["csv/ci_product/ci_product-0001.csv"].clone()).unwrap();
-    let imported = import_file(&owner, &pool, &base, "ci_category", &categories, None).await;
-    assert_eq!(imported["created_count"], 2);
-    let imported = import_file(&owner, &pool, &base, "ci_product", &product_csv, None).await;
-    assert_eq!(imported["created_count"], 2, "{imported}");
-    assert_eq!(imported["issues"], json!([]));
-    assert_eq!(
-        export_sorted_by(&owner, &base, "ci_category", "code").await,
-        export_sorted_by(&client, &base, "ci_category", "code").await,
-    );
-    assert_eq!(
-        export(&owner, &base, "ci_product").await,
-        export(&client, &base, "ci_product").await,
     );
 
     // Starting and downloading are audited.
@@ -714,7 +696,7 @@ async fn the_operator_exports_a_suspended_workspace_that_members_cannot_reach(po
             .claim_task_for_kinds(
                 "suspended-test",
                 Duration::from_secs(30),
-                &[TaskKind::RecordImportV1]
+                &[TaskKind::WorkflowRunV1]
             )
             .await
             .unwrap()

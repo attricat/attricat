@@ -346,13 +346,17 @@ impl OpenAiCompatibleClient {
         let mut events = SseReader::new(MAX_PROVIDER_FRAME_BUFFER_BYTES);
         let mut reply = ReplyBuilder::default();
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(stream_failed)?;
+            let chunk = chunk.map_err(map_request_error)?;
             for data in events.push(&chunk)? {
                 if data == DONE_SENTINEL {
                     return reply.finish();
                 }
                 let event: StreamChunk =
                     serde_json::from_str(&data).map_err(|_| ProviderError::Malformed)?;
+                // Some providers accept the request, then fail partway.
+                if let Some(error) = event.error {
+                    return Err(responses::failure(&error));
+                }
                 // Sent in the last chunk when asked for, and by some
                 // providers unasked, sometimes running totals in each.
                 if let Some(usage) = event.usage {
@@ -404,7 +408,7 @@ impl OpenAiCompatibleClient {
         let mut events = SseReader::new(MAX_RESPONSES_EVENT_BYTES);
         let mut reply = ResponsesReply::default();
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(stream_failed)?;
+            let chunk = chunk.map_err(map_request_error)?;
             for data in events.push(&chunk)? {
                 // Not sent by OpenAI, but some compatible providers add it
                 // after the completed event, which alone ends the reply.
@@ -424,11 +428,6 @@ impl OpenAiCompatibleClient {
 
 /// The data of the event that ends a Chat Completions stream.
 const DONE_SENTINEL: &str = "[DONE]";
-
-fn stream_failed(error: reqwest::Error) -> ProviderError {
-    tracing::warn!(error = %error, "agent provider stream failed");
-    ProviderError::Unavailable
-}
 
 const CHAT_COMPLETIONS_PATH: &str = "chat/completions";
 const RESPONSES_PATH: &str = "responses";
@@ -610,6 +609,8 @@ struct StreamChunk {
     choices: Vec<StreamChoice>,
     #[serde(default)]
     usage: Option<TokenUsage>,
+    #[serde(default)]
+    error: Option<Value>,
 }
 #[derive(Deserialize)]
 struct StreamChoice {
@@ -1129,6 +1130,73 @@ mod tests {
                 assert!(matches!(result, Err(ProviderError::Malformed)), "{body}");
             });
         }
+    }
+
+    #[test]
+    fn reports_an_error_sent_during_a_stream() {
+        let text = "data: {\"choices\":[{\"delta\":{\"content\":\"cut\"}}]}\n\n";
+        for (code, message, expected) in [
+            ("server_error", "Overloaded.", ProviderError::Unavailable),
+            (
+                "context_length_exceeded",
+                "Too long.",
+                ProviderError::ConversationTooLong,
+            ),
+            ("invalid_prompt", "Invalid.", ProviderError::Rejected),
+        ] {
+            tokio::runtime::Runtime::new().unwrap().block_on(async {
+                let error = serde_json::json!({"error": {"code": code, "message": message}});
+                let body = format!("{text}data: {error}\n\ndata: [DONE]\n\n");
+                let (client, server) = mock_client(body).await;
+                let result = client.stream(vec![], vec![], |_| {}).await;
+                server.abort();
+                assert_eq!(
+                    result.unwrap_err().to_string(),
+                    expected.to_string(),
+                    "{code}"
+                );
+            });
+        }
+    }
+
+    #[test]
+    fn reports_a_stream_that_stalls_as_timed_out() {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let app = Router::new().route(
+                "/v1/chat/completions",
+                post(|| async {
+                    let start = bytes::Bytes::from_static(
+                        b"data: {\"choices\":[{\"delta\":{\"content\":\"cut\"}}]}\n\n",
+                    );
+                    let stream =
+                        futures_util::stream::iter([Ok::<_, std::convert::Infallible>(start)])
+                            .chain(futures_util::stream::pending());
+                    Response::builder()
+                        .header(header::CONTENT_TYPE, "text/event-stream")
+                        .body(Body::from_stream(stream))
+                        .unwrap()
+                }),
+            );
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move {
+                axum::serve(listener, app).await.unwrap();
+            });
+            let config = AgentProviderConfig::from_values(
+                |name| match name {
+                    "LLM_BASE_URL" => Some(format!("http://{address}/v1")),
+                    "LLM_REQUEST_TIMEOUT_SECONDS" => Some("1".to_owned()),
+                    _ => None,
+                },
+                Some(secrecy::SecretString::from("test-key")),
+            )
+            .unwrap()
+            .unwrap();
+            let client = OpenAiCompatibleClient::new(&config).unwrap();
+            let result = client.stream(vec![], vec![], |_| {}).await;
+            server.abort();
+            assert!(matches!(result, Err(ProviderError::Timeout)), "{result:?}");
+        });
     }
 
     #[test]

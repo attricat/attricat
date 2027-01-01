@@ -62,6 +62,10 @@ export const SideloadExtensionPage = () => {
                   onChange={(event) =>
                     field.handleChange(event.target.files?.[0] ?? null)
                   }
+                  onClick={(event) => {
+                    // Choosing a rebuilt archive of the same name is a change.
+                    event.currentTarget.value = '';
+                  }}
                   type="file"
                 />
               </Button>

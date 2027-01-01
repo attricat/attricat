@@ -267,6 +267,7 @@ impl Manifest {
                     contribution.id
                 )));
             }
+            self.validate_contribution_settings(contribution)?;
             let host_rendered = matches!(
                 contribution.kind,
                 UiContributionKind::Navigation
@@ -419,16 +420,15 @@ impl Manifest {
                     // the extension could type as JSON, so it needs no grant.
                     UiOutlet::ExtensionConfiguration => None,
                 };
-                if required.is_some_and(|capability| {
-                    !self
+                if let Some(capability) = required
+                    && !self
                         .permissions
                         .iter()
                         .chain(&self.optional_permissions)
                         .any(|item| item == capability)
-                }) {
+                {
                     return Err(ManifestError::Invalid(format!(
-                        "UI outlet requires capability '{}'",
-                        required.unwrap()
+                        "UI outlet requires capability '{capability}'"
                     )));
                 }
             }
@@ -708,6 +708,19 @@ impl Manifest {
             ArtifactKind::ClientNative => Some(RenderingMode::Native),
             ArtifactKind::ServerWasm => None,
         }
+    }
+
+    /// The scope of the operation an action starts itself.
+    pub fn invoked_operation_scope(
+        &self,
+        contribution: &UiContribution,
+    ) -> Option<InteractiveScope> {
+        let Some(ActionInvocation::Operation(invoked)) = &contribution.invoke else {
+            return None;
+        };
+        let operations = &self.server.as_ref()?.operations;
+        let operation = operations.iter().find(|item| item.id == invoked.id)?;
+        Some(operation.interactive.as_ref()?.scope)
     }
 
     /// The release's native artifact, run in one Worker for all its native

@@ -79,6 +79,11 @@ export const LexiconEntryDialog = ({
         { onSuccess: onClose },
       ),
   });
+  // With another context or plural form, a refused key may be free.
+  const recheckRefusedKey = () => {
+    if (form.getFieldMeta('key')?.errorMap.onSubmit)
+      void form.validateField('key', 'change');
+  };
   const categories = pluralCategories(language);
   return (
     <FormDialog
@@ -144,6 +149,7 @@ export const LexiconEntryDialog = ({
           )}
         </form.Field>
         <form.Field
+          listeners={{ onChange: recheckRefusedKey }}
           name="context"
           validators={{
             onChange: ({ value }) =>
@@ -166,7 +172,10 @@ export const LexiconEntryDialog = ({
             />
           )}
         </form.Field>
-        <form.Field name="plural_category">
+        <form.Field
+          listeners={{ onChange: recheckRefusedKey }}
+          name="plural_category"
+        >
           {(field) => (
             <TextField
               disabled={editing}

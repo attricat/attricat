@@ -29,7 +29,12 @@ import {
 import { extensionCommand, type ExtensionContribution } from './api';
 import { pickFile } from './pickFile';
 import { retryWhileScanning } from '../../api/fileScanWait';
-import { contributionKinds, type ActionOutlet } from './constants';
+import {
+  contributionKinds,
+  operationScopes,
+  type ActionOutlet,
+} from './constants';
+import { runSelection } from './runSelection';
 import { contributionTitle } from './contributionTitle';
 import { refreshRecord } from './refreshRecord';
 import { downloadArtifact } from './hostBrokerDependencies';
@@ -84,6 +89,7 @@ export const useInvokeExtensionAction = () => {
           extensionId: action.extension_id,
           dialogId: invoke.dialog,
           context,
+          search: target.search,
         });
         return;
       }
@@ -104,12 +110,12 @@ export const useInvokeExtensionAction = () => {
             operation_id: invoke.operation.id,
             input: (invoke.operation.input ?? {}) as Record<string, unknown>,
             idempotency_key: randomUuid(),
-            selection: {
-              blueprint_id: context.blueprint_id,
-              blueprint_version: context.blueprint_version,
-              context_id: context.context_id,
-              record_ids: context.record_ids,
-            },
+            selection: runSelection(
+              context,
+              action.operation_scope === operationScopes.search
+                ? target.search
+                : undefined,
+            ),
             ...(upload && { input_file_id: upload.file.id }),
           };
           // A new upload may still be checked for malware; the run starts
@@ -185,6 +191,7 @@ export const useInvokeExtensionAction = () => {
             extensionId: action.extension_id,
             dialogId: result.data.open_dialog,
             context,
+            search: target.search,
           });
         if (to && 'record_id' in to)
           await navigate({

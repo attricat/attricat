@@ -40,8 +40,8 @@ pub use attricat_repository::{
 pub use attricat_solution_pack::solution_packs;
 pub use attricat_storage as storage;
 pub use attricat_workers::{
-    blueprint_migration_worker, event_dispatcher, file_worker, maintenance, malware_scan,
-    record_import_worker, rule_runtime, solution_pack_housekeeping, solution_pack_install_worker,
+    blueprint_migration_worker, default_extensions, event_dispatcher, file_worker, maintenance,
+    malware_scan, rule_runtime, solution_pack_housekeeping, solution_pack_install_worker,
     task_worker, usage_maintenance, workflow_runtime, workspace_deletion, workspace_export_worker,
 };
 

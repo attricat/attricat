@@ -61,7 +61,9 @@ async fn agent_blueprint_reads_list_summaries_and_fetch_one_definition(pool: PgP
     assert_eq!(next["blueprint"]["status"], "draft");
     assert!(matches!(
         get(json!({"code":"agent_desk","version":3})).await,
-        Err(ToolError::Repository(RepositoryError::NotFound(_)))
+        Err(ToolError::Repository(RepositoryError::NotFound(
+            "blueprint revision"
+        )))
     ));
 
     // Listing is a bounded summary without definitions or schemas.

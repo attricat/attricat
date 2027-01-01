@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestText } from '../../api/request';
+import { pickFile } from './pickFile';
 import * as runs from '../extension-runs/api';
 import type { ExtensionContribution } from './api';
 import {
@@ -17,7 +18,11 @@ import { usePickerStore, type RecordPick } from './pickerStore';
 import { authQueryKeys } from '../auth/queryKeys';
 import { recordQueryKeys } from '../records/queryKeys';
 
-vi.mock('../../api/request', () => ({ requestText: vi.fn() }));
+vi.mock('../../api/request', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/request')>()),
+  requestText: vi.fn(),
+}));
+vi.mock('./pickFile', () => ({ pickFile: vi.fn() }));
 vi.mock('../extension-runs/api', () => ({
   cancelExtensionRun: vi.fn(),
   extensionRunArtifactUrl: (
@@ -29,6 +34,7 @@ vi.mock('../extension-runs/api', () => ({
   getExtensionRun: vi.fn(),
   listExtensionRuns: vi.fn(),
   startExtensionRun: vi.fn(),
+  uploadExtensionRunInput: vi.fn(),
 }));
 
 const contribution: ExtensionContribution = {
@@ -51,6 +57,7 @@ const contribution: ExtensionContribution = {
   when: null,
   confirm: null,
   accepts: [],
+  operation_scope: null,
   icon: null,
   translations: {},
   cell: null,
@@ -304,6 +311,105 @@ describe('extension broker', () => {
         deps,
       ),
     ).rejects.toThrow();
+  });
+
+  it('uploads a picked file for a dialog that accepts one, and runs with it', async () => {
+    const file = new File(['sku'], 'products.csv', { type: 'text/csv' });
+    vi.mocked(pickFile).mockResolvedValue(file);
+    const uploaded = '88888888-8888-4888-8888-888888888888';
+    vi.mocked(runs.uploadExtensionRunInput).mockResolvedValue({
+      file: { id: uploaded },
+    });
+    vi.mocked(runs.startExtensionRun).mockResolvedValue({
+      run_id: '55555555-5555-4555-8555-555555555555',
+    });
+    const deps = selectionDependencies(
+      ['client.files.upload', 'client.operations.start'],
+      { accepts: ['text/csv'] },
+    );
+    await expect(
+      handleBrokerRequest({ method: 'files.pick', payload: {} }, deps),
+    ).resolves.toEqual({ id: uploaded, name: 'products.csv', byte_size: 3 });
+    await handleBrokerRequest(
+      {
+        method: 'operations.start',
+        payload: {
+          operation_id: 'inspect',
+          input: {},
+          idempotency_key: 'inspect-1',
+          input_file_id: uploaded,
+          announce: false,
+        },
+      },
+      deps,
+    );
+    expect(runs.startExtensionRun).toHaveBeenLastCalledWith(
+      'example.extension',
+      'bulk',
+      expect.objectContaining({ input_file_id: uploaded }),
+    );
+    expect(deps.onRunStarted).not.toHaveBeenCalled();
+
+    vi.mocked(pickFile).mockResolvedValue(undefined);
+    await expect(
+      handleBrokerRequest({ method: 'files.pick', payload: {} }, deps),
+    ).resolves.toBeNull();
+    for (const denied of [
+      selectionDependencies(['client.files.upload']),
+      selectionDependencies([], { accepts: ['text/csv'] }),
+    ])
+      await expect(
+        handleBrokerRequest({ method: 'files.pick', payload: {} }, denied),
+      ).rejects.toThrow('Request denied');
+  });
+
+  it('describes the errors a run reported as the app would', async () => {
+    await expect(
+      handleBrokerRequest(
+        {
+          method: 'errors.describe',
+          payload: {
+            errors: [
+              { code: 'current_password_incorrect', message: 'x' },
+              { code: 'my_own_code', message: 'As written' },
+            ],
+          },
+        },
+        selectionDependencies([]),
+      ),
+    ).resolves.toEqual({
+      texts: ['The current password is incorrect.', 'As written'],
+    });
+  });
+
+  it('runs on the search the dialog was opened for, which only the host knows', async () => {
+    vi.mocked(runs.startExtensionRun).mockResolvedValue({
+      run_id: '55555555-5555-4555-8555-555555555555',
+    });
+    const start = {
+      method: 'operations.start',
+      payload: {
+        operation_id: 'export',
+        input: {},
+        idempotency_key: 'export-1',
+        search: true,
+      },
+    };
+    const deps = selectionDependencies(['client.operations.start']);
+    await expect(handleBrokerRequest(start, deps)).rejects.toThrow(
+      'This contribution has no selection context',
+    );
+    await handleBrokerRequest(start, {
+      ...deps,
+      actionSearch: { blueprint: 'product', query: 'lamp' },
+    });
+    const { selection: sent } = vi.mocked(runs.startExtensionRun).mock
+      .lastCall![2];
+    expect(sent.record_ids).toEqual([]);
+    expect(sent.search).toMatchObject({
+      blueprint: { code: 'product' },
+      query: 'lamp',
+    });
   });
 
   it('denies operations without the matching capability or outside the extension', async () => {

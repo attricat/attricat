@@ -28,7 +28,7 @@ use crate::{
 
 use super::{
     AttricatRepository, AuthorizationActor, ClaimedTask, RepositoryError,
-    extension_annotations::own_annotations,
+    extension_annotations::own_annotations, extension_operations::installed_release_manifest_on,
 };
 use attricat_domain::permissions::Permission;
 
@@ -36,6 +36,8 @@ use attricat_domain::permissions::Permission;
 pub const OPERATION_OUTPUT_RETENTION_DAYS: i64 = 30;
 const MAX_CLIENT_IDEMPOTENCY_BYTES: usize = 64;
 const MAX_SELECTION_PAGE: u32 = 10;
+/// The most records a search run may hold.
+pub const MAX_SEARCH_RUN_RECORDS: usize = 50_000;
 /// Leaves headroom below the 64 KiB host JSON bound for the page envelope.
 const SELECTION_PAGE_BUDGET_BYTES: usize = 60 * 1024;
 const MAX_USER_RUNS: i64 = 50;
@@ -234,11 +236,7 @@ impl From<InteractiveRunRow> for InteractiveRun {
 /// A run's stored scope. Anything but the widening value reads as the narrower
 /// selection scope.
 fn stored_scope(value: &str) -> InteractiveScope {
-    if value == InteractiveScope::Blueprint.as_str() {
-        InteractiveScope::Blueprint
-    } else {
-        InteractiveScope::Selection
-    }
+    InteractiveScope::parse(value).unwrap_or_default()
 }
 
 type RunScopeRow = (
@@ -327,14 +325,16 @@ impl AttricatRepository {
             input.actor.user_id, input.idempotency_key
         );
         let mut transaction = self.pool.begin().await?;
-        let row: Option<(Uuid, Value, Value)> = sqlx::query_as(
-            concat!("SELECT i.installed_release_id, i.configuration, r.manifest FROM extension_installations i JOIN installed_extension_releases r ON r.id=i.installed_release_id JOIN workspaces w ON w.id=i.workspace_id WHERE i.workspace_id=$1 AND i.extension_id=$2 AND i.state='enabled' AND ", crate::repository::workspace_admits_installation!(), " FOR SHARE OF i"),
+        // The manifest is read once the lock is held: joined here, a release
+        // changed while waiting for it would match no row.
+        let row: Option<(Uuid, Value)> = sqlx::query_as(
+            concat!("SELECT i.installed_release_id, i.configuration FROM extension_installations i JOIN workspaces w ON w.id=i.workspace_id WHERE i.workspace_id=$1 AND i.extension_id=$2 AND i.state='enabled' AND ", crate::repository::workspace_admits_installation!(), " FOR SHARE OF i"),
         )
         .bind(self.workspace_id.0)
         .bind(&input.extension_id)
         .fetch_optional(&mut *transaction)
         .await?;
-        let Some((release, configuration, manifest_value)) = row else {
+        let Some((release, configuration)) = row else {
             return Err(RepositoryError::NotFound("enabled extension installation"));
         };
         if release != input.expected_release_id {
@@ -361,10 +361,7 @@ impl AttricatRepository {
                 Err(RepositoryError::IdempotencyKeyReused)
             };
         }
-        let manifest: attricat_extension_manifest::Manifest =
-            serde_json::from_value(manifest_value).map_err(|_| {
-                RepositoryError::InvalidExtension("stored extension manifest is invalid".into())
-            })?;
+        let manifest = installed_release_manifest_on(&mut transaction, release).await?;
         let operation = manifest
             .server
             .as_ref()
@@ -397,6 +394,13 @@ impl AttricatRepository {
                 ));
             }
             InteractiveScope::Blueprint => {}
+            InteractiveScope::Search => {
+                if input.record_ids.len() > MAX_SEARCH_RUN_RECORDS {
+                    return Err(RepositoryError::ExtensionRunSearchTooLarge {
+                        max: MAX_SEARCH_RUN_RECORDS,
+                    });
+                }
+            }
         }
         if input.accepts.is_empty() == input.input_file_id.is_some() {
             return Err(RepositoryError::InvalidExtension(
@@ -451,6 +455,8 @@ impl AttricatRepository {
                 )
                 .await?;
             }
+            // Unreadable records are left out below instead of refused.
+            InteractiveScope::Search => {}
             InteractiveScope::Blueprint => {
                 let published: bool = sqlx::query_scalar(
                     "SELECT EXISTS(SELECT 1 FROM blueprints WHERE id=$1 AND version=$2 AND workspace_id=$3 AND status='published' AND kind='record' AND deleted_at IS NULL)",
@@ -477,6 +483,37 @@ impl AttricatRepository {
                 .await?;
             }
         }
+        // A search run keeps the blueprint's records its initiator may read, in
+        // the search's order; those deleted since the search are left out.
+        let member_ids = if interactive.scope == InteractiveScope::Search {
+            let live: HashSet<Uuid> = sqlx::query_scalar(
+                "SELECT id FROM records WHERE workspace_id=$1 AND id = ANY($2) AND blueprint_id=$3 AND deleted_at IS NULL",
+            )
+            .bind(self.workspace_id.0)
+            .bind(&input.record_ids)
+            .bind(input.blueprint_id)
+            .fetch_all(&mut *transaction)
+            .await?
+            .into_iter()
+            .collect();
+            let readable = Self::principal_record_ids_on(
+                &mut transaction,
+                input.actor,
+                self.workspace_id.0,
+                Permission::RecordsRead,
+                &input.record_ids,
+            )
+            .await?;
+            let mut seen = HashSet::new();
+            input
+                .record_ids
+                .iter()
+                .copied()
+                .filter(|id| live.contains(id) && readable.contains(id) && seen.insert(*id))
+                .collect()
+        } else {
+            input.record_ids.clone()
+        };
         if let Some(file_id) = input.input_file_id {
             let media_type: Option<String> = sqlx::query_scalar(
                 "SELECT mime_type FROM files WHERE id=$1 AND workspace_id=$2 AND extension_input_user_id=$3 AND extension_input_extension_id=$4 AND status='ready' AND deleted_at IS NULL AND attachment_expires_at > now() FOR SHARE",
@@ -541,7 +578,7 @@ impl AttricatRepository {
         )
         .bind(run_id)
         .bind(self.workspace_id.0)
-        .bind(&input.record_ids)
+        .bind(&member_ids)
         .execute(&mut *transaction)
         .await?;
         self.enqueue_task(
@@ -585,7 +622,12 @@ impl AttricatRepository {
         if rows.is_empty() {
             return Ok(Vec::new());
         }
-        let run_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+        // A search run already left out what its initiator could not read.
+        let run_ids: Vec<Uuid> = rows
+            .iter()
+            .filter(|row| stored_scope(&row.selection_scope) != InteractiveScope::Search)
+            .map(|row| row.id)
+            .collect();
         let mut connection = self.pool.acquire().await?;
         let members: Vec<(Uuid, Uuid)> = sqlx::query_as(
             "SELECT operation_run_id, record_id FROM extension_operation_run_records WHERE workspace_id=$1 AND operation_run_id = ANY($2)",
@@ -651,6 +693,8 @@ impl AttricatRepository {
 
     /// Verifies that the actor can still read every member of a run. A
     /// combined artifact may contain any member, so loss of any one denies all.
+    /// A search run is exempt: it wrote only records its initiator could read
+    /// when it ran, and one lost among thousands must not take the file away.
     pub async fn ensure_principal_may_read_run_selection(
         &self,
         actor: AuthorizationActor,
@@ -658,10 +702,11 @@ impl AttricatRepository {
     ) -> Result<(), RepositoryError> {
         let mut connection = self.pool.acquire().await?;
         let members: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT record_id FROM extension_operation_run_records WHERE operation_run_id=$1 AND workspace_id=$2 ORDER BY position",
+            "SELECT m.record_id FROM extension_operation_run_records m JOIN extension_operation_runs r ON r.id=m.operation_run_id WHERE m.operation_run_id=$1 AND m.workspace_id=$2 AND r.selection_scope <> $3 ORDER BY m.position",
         )
         .bind(run_id)
         .bind(self.workspace_id.0)
+        .bind(InteractiveScope::Search.as_str())
         .fetch_all(&mut *connection)
         .await?;
         self.ensure_principal_may(&mut connection, actor, Permission::RecordsRead, &members)
@@ -695,13 +740,18 @@ impl AttricatRepository {
         if invocation != "interactive" {
             return Ok(None);
         }
-        let record_ids = sqlx::query_scalar(
+        // A search run's records are read a page at a time instead.
+        let record_ids = if stored_scope(&selection_scope) == InteractiveScope::Search {
+            Vec::new()
+        } else {
+            sqlx::query_scalar(
             "SELECT record_id FROM extension_operation_run_records WHERE operation_run_id=$1 AND workspace_id=$2 ORDER BY position",
         )
         .bind(run_id)
         .bind(self.workspace_id.0)
         .fetch_all(&self.pool)
-        .await?;
+        .await?
+        };
         Ok(Some(InteractiveRunScope {
             actor: AuthorizationActor { user_id, token_id },
             scope: stored_scope(&selection_scope),

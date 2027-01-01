@@ -73,3 +73,19 @@ pub async fn is_published(pool: &PgPool, record_id: Uuid) -> bool {
     .await
     .unwrap()
 }
+
+/// Inserts `count` copies of a record created through the API, without values
+/// or events, to reach a size limit quickly. Returns the ID of one copy.
+pub async fn copy_record(pool: &PgPool, record: &serde_json::Value, count: usize) -> Uuid {
+    let copies: Vec<Uuid> = sqlx::query_scalar(
+        "INSERT INTO records (id, workspace_id, blueprint_id, blueprint_version, projections)
+         SELECT gen_random_uuid(), workspace_id, blueprint_id, blueprint_version, projections
+         FROM records CROSS JOIN generate_series(1, $2) WHERE id = $1 RETURNING id",
+    )
+    .bind(record["id"].as_str().unwrap().parse::<Uuid>().unwrap())
+    .bind(count as i64)
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    copies[0]
+}

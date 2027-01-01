@@ -11,6 +11,16 @@ export type FindingAttribute = { code: string; name?: unknown } & Partial<
 
 /** Attribute codes as messages quote them: `'listing_status'`. */
 const QUOTED_CODE = /'([A-Za-z0-9_-]+)'/g;
+/**
+ * Codes in a check on linked or referencing records. Those are another
+ * blueprint's, except one compared with an attribute `of this record`.
+ */
+const OTHER_RECORD_CODE = /'([A-Za-z0-9_-]+)'(?! of this record)/g;
+/** Stand in for the quotes of a code that must not get a label. */
+const KEPT_QUOTES = { open: '\uE000', close: '\uE001' } as const;
+/** Every message about how many records reference the checked one. */
+const REFERENCING_RECORDS =
+  /^(?:At least \d+|At most \d+|More than \d+|No) '[^']+' records?\b.* reference this (?:record|one)\b/s;
 /** Values as messages quote them: `"approved"`. */
 const QUOTED_VALUE = /"((?:[^"\\]|\\.)*)"/g;
 
@@ -24,6 +34,14 @@ const COMPARE_PHRASES = {
   'at least': 'gte',
   'without common targets with': 'disjoint',
 } as const;
+
+const keepCodes = (text: string) =>
+  text.replaceAll(
+    OTHER_RECORD_CODE,
+    `${KEPT_QUOTES.open}$1${KEPT_QUOTES.close}`,
+  );
+const restoreCodes = (text: string) =>
+  text.replaceAll(KEPT_QUOTES.open, "'").replaceAll(KEPT_QUOTES.close, "'");
 
 const operand = (text: string) => {
   const daysFromNow = /^(\d+) days from now$/.exec(text);
@@ -65,18 +83,24 @@ const MESSAGE_SHAPES: readonly [RegExp, (...parts: string[]) => string][] = [
     (relationship, check) =>
       i18n.t('rules.findingMessages.everyLinked', {
         relationship,
-        check: localizedMessage(check!),
+        check: keepCodes(localizedMessage(check!)),
       }),
   ],
   [
     /^At least one ('[^']+') record must satisfy the check: (.+)$/s,
     (relationship, check) =>
-      i18n.t('rules.findingMessages.anyLinked', { relationship, check }),
+      i18n.t('rules.findingMessages.anyLinked', {
+        relationship,
+        check: keepCodes(check!),
+      }),
   ],
   [
     /^No ('[^']+') record may satisfy: (.+)$/s,
     (relationship, check) =>
-      i18n.t('rules.findingMessages.noLinked', { relationship, check }),
+      i18n.t('rules.findingMessages.noLinked', {
+        relationship,
+        check: keepCodes(check!),
+      }),
   ],
   [
     /^At least (\d+) ('[^']+') records must reference this record through ('[^']+') \(found (\d+)\)$/,
@@ -151,12 +175,17 @@ const MESSAGE_SHAPES: readonly [RegExp, (...parts: string[]) => string][] = [
   ],
 ];
 
-function localizedMessage(message: string): string {
+const wordedMessage = (message: string) => {
   for (const [shape, word] of MESSAGE_SHAPES) {
     const match = shape.exec(message);
     if (match) return word(...match.slice(1));
   }
   return message;
+};
+
+function localizedMessage(message: string): string {
+  const worded = wordedMessage(message);
+  return REFERENCING_RECORDS.test(message) ? keepCodes(worded) : worded;
 }
 
 /** The label of one of an attribute's fixed values, such as a status. */
@@ -170,14 +199,15 @@ export const optionLabel = (attribute: FindingAttribute, value: string) => {
  * Words a finding's message in the user's language, with labels instead of
  * codes: each attribute it
  * quotes, and the fixed values quoted after it, such as the allowed
- * statuses, as their option labels. Unknown codes stay as they are.
+ * statuses, as their option labels. Unknown codes stay as they are, and so
+ * do those of linked or referencing records, which are another blueprint's.
  */
 export const findingMessage = (
   serverMessage: string,
   attributes: readonly FindingAttribute[],
 ) => {
   const message = localizedMessage(serverMessage);
-  if (attributes.length === 0) return message;
+  if (attributes.length === 0) return restoreCodes(message);
   const byCode = new Map(attributes.map((item) => [item.code, item]));
   // Each part starts at the attribute it is about; values follow it.
   let current: FindingAttribute | undefined;
@@ -189,7 +219,7 @@ export const findingMessage = (
     result += current ? attributeLabel(current) : match[0];
     last = match.index + match[0].length;
   }
-  return result + labelValues(message.slice(last), current);
+  return restoreCodes(result + labelValues(message.slice(last), current));
 };
 
 const labelValues = (text: string, attribute: FindingAttribute | undefined) =>

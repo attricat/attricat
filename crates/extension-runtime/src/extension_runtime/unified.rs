@@ -1,4 +1,4 @@
-//! Host implementation of the `attricat:host` ABI, currently 1.8.0.
+//! Host implementation of the `attricat:host` ABI, currently 1.9.0.
 //!
 //! Every import is linked for every invocation; the host instantiates the
 //! component once and loads only the export the invocation needs, so a
@@ -26,9 +26,9 @@ pub(super) mod host_unified {
         inline: "
             package attricat:host-bindings;
             world host {
-                include attricat:host/attricat-extension@1.8.0;
-                include attricat:host/webhook-extension@1.8.0;
-                include attricat:host/command-extension@1.8.0;
+                include attricat:host/attricat-extension@1.9.0;
+                include attricat:host/webhook-extension@1.9.0;
+                include attricat:host/command-extension@1.9.0;
             }
         ",
         world: "attricat:host-bindings/host",
@@ -266,6 +266,24 @@ impl wit::deployment::Host for UnifiedState {
     }
 }
 
+impl wit::blueprint_records::Host for UnifiedState {
+    async fn describe(&mut self) -> Result<String, String> {
+        <OperationState as wit::blueprint_records::Host>::describe(self.run()?).await
+    }
+
+    async fn resolve(&mut self, request: String) -> Result<String, String> {
+        <OperationState as wit::blueprint_records::Host>::resolve(self.run()?, request).await
+    }
+
+    async fn page(&mut self, request: String) -> Result<String, String> {
+        <OperationState as wit::blueprint_records::Host>::page(self.run()?, request).await
+    }
+
+    async fn write(&mut self, request: String) -> Result<String, String> {
+        <OperationState as wit::blueprint_records::Host>::write(self.run()?, request).await
+    }
+}
+
 // Types-only interfaces still get a (method-less) host trait.
 impl wit::outcomes::Host for UnifiedState {}
 
@@ -319,6 +337,17 @@ impl wit::artifacts::Host for UnifiedState {
 
     async fn abort(&mut self, handle: Resource<OutputArtifactStream>) -> Result<(), String> {
         self.run()?.artifacts_abort(handle).await
+    }
+
+    async fn read_range(
+        &mut self,
+        handle: Resource<InputArtifactStream>,
+        offset: u64,
+        max_bytes: u32,
+    ) -> Result<Vec<u8>, String> {
+        self.run()?
+            .artifacts_read_range(handle, offset, max_bytes)
+            .await
     }
 
     async fn append_output(

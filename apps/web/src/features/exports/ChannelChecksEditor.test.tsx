@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { ChannelChecksEditor } from './ChannelChecksEditor';
 import { MAX_REQUIRED_RULE_CODES } from './constants';
 
-const renderEditor = (requiredRuleCodes: readonly string[]) => {
+const renderEditor = (
+  requiredRuleCodes: readonly string[],
+  ruleCodes: readonly string[] = [],
+) => {
   const onChange = vi.fn();
   render(
     <ChannelChecksEditor
@@ -13,7 +17,7 @@ const renderEditor = (requiredRuleCodes: readonly string[]) => {
       onChange={onChange}
       requireValidRecord={false}
       requiredRuleCodes={requiredRuleCodes}
-      ruleCodes={[]}
+      ruleCodes={ruleCodes}
     />,
   );
   return { onChange };
@@ -47,5 +51,22 @@ describe('ChannelChecksEditor', () => {
         `A channel can require at most ${MAX_REQUIRED_RULE_CODES} rules. Remove one before adding another.`,
       ),
     ).toBeTruthy();
+  });
+
+  it('keeps the required rules when the field is opened and left', async () => {
+    const { onChange } = renderEditor(['has-sku'], ['has-price', 'has-sku']);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox'));
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+    await user.tab();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('removes a required rule chosen again in the list', async () => {
+    const { onChange } = renderEditor(['has-sku'], ['has-price', 'has-sku']);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox'));
+    await user.click(screen.getByRole('option', { name: 'has-sku' }));
+    expect(onChange).toHaveBeenCalledWith({ required_rule_codes: [] });
   });
 });

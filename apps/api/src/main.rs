@@ -7,7 +7,7 @@ use api::{
     MIGRATOR, agent_worker, blueprint_migration_worker,
     config::{BootstrapConfig, Config},
     constants::{MAINTENANCE_POOL_CONNECTIONS, READINESS_PROBE_PERMITS},
-    event_dispatcher, extension_policy,
+    default_extensions, event_dispatcher, extension_policy,
     extension_registry::GitHubRegistry,
     extension_runtime::{self, ComponentCompiler, ExtensionRuntime, ExtensionRuntimeConfig},
     file_access::AllowFileAccess,
@@ -18,7 +18,6 @@ use api::{
     mail::SmtpMailDelivery,
     maintenance, migration_connect_options,
     pool_metrics::{self, DatabasePool, ServiceProcess},
-    record_import_worker,
     repository::{
         AttricatRepository, RepositoryError, SAMPLE_ACCOUNT_ROLES, SystemRepository,
         WorkspaceExportLimits,
@@ -81,6 +80,8 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     )?;
     unknown_settings.warn();
     let metrics = init_metrics()?;
+    // Containment stops new extension work, so nothing is installed either.
+    let install_default_extensions = extensions.install_defaults && extensions.policy.enabled();
     extension_policy::install(extensions.policy);
     if agent_provider.is_some() {
         tracing::info!("agent provider configuration loaded");
@@ -406,9 +407,6 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     task_handlers.push(workflow_runtime::task_handler(task_repository.clone()));
     task_handlers.push(rule_runtime::task_handler(task_repository.clone()));
     task_handlers.push(Arc::new(
-        record_import_worker::RecordImportTaskHandler::new(task_repository.clone()),
-    ));
-    task_handlers.push(Arc::new(
         workspace_export_worker::WorkspaceExportTaskHandler::new(
             task_repository.clone(),
             object_store.clone(),
@@ -456,6 +454,14 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     );
     let solution_pack_housekeeping =
         solution_pack_housekeeping::start(task_repository.clone(), shutdown_receiver.clone());
+    let default_extensions = install_default_extensions.then(|| {
+        default_extensions::start(
+            task_repository.clone(),
+            object_store.clone(),
+            official_extension_releases.clone(),
+            shutdown_receiver.clone(),
+        )
+    });
     let workspace_deletion_worker = workspace_deletion::start(
         task_repository.clone(),
         object_store.clone(),
@@ -514,6 +520,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             ("workflow schedules", workflow_worker),
             ("rule schedules", rule_worker),
         ])
+        .chain(default_extensions.map(|worker| ("default extensions", worker)))
         .map(|(name, handle)| supervise(name, handle, loop_ended.clone()))
         .collect();
     let task_worker = supervise("task worker", task_worker, loop_ended);

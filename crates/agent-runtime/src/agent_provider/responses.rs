@@ -349,7 +349,7 @@ impl ResponsesReply {
 
 /// The error a failed reply or an error event reports, logged and mapped like
 /// a refused request.
-fn failure(error: &Value) -> ProviderError {
+pub(super) fn failure(error: &Value) -> ProviderError {
     let reason = RefusalReason::from_fields(
         error.get("code"),
         error.get("type").and_then(Value::as_str),

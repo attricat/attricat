@@ -236,6 +236,38 @@ async fn system_events_reach_the_inbox_of_each_affected_member(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
+async fn joining_a_team_as_it_is_renamed_names_its_new_name(pool: PgPool) {
+    let (base, _server) = start_server(pool.clone()).await;
+    let owner_client = authenticated_client();
+    let (member, member_client) = add_member(&pool, "member@example.test", "Member", true).await;
+    let team: Value = owner_client
+        .post(format!("{base}/workspace/teams"))
+        .json(&json!({"code": "qa", "name": "Quality", "member_user_ids": []}))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    owner_client
+        .patch(format!(
+            "{base}/workspace/teams/{}",
+            team["id"].as_str().unwrap()
+        ))
+        .json(&json!({"name": "Inspection", "member_user_ids": [member]}))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    let page = inbox(&member_client, &base, "").await;
+    assert_eq!(kinds(&page), ["team.member_added"]);
+    assert_eq!(page["items"][0]["data"]["team_name"], "Inspection");
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
 async fn comments_notify_current_assignees_not_earlier_ones(pool: PgPool) {
     let (base, _server) = start_server(pool.clone()).await;
     let owner_client = authenticated_client();

@@ -170,6 +170,36 @@ describe('LexiconPage', () => {
     expect(saveLexiconEntry).not.toHaveBeenCalled();
   });
 
+  it('adds a refused label once a context tells it apart', async () => {
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Add translation' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const save = within(dialog).getByRole('button', {
+      name: 'Save translation',
+    });
+    fireEvent.change(within(dialog).getByLabelText(/^Key/), {
+      target: { value: 'Name' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/^Translation/), {
+      target: { value: 'Imię' },
+    });
+    await userEvent.click(save);
+    await within(dialog).findByText(/already has a translation/);
+    fireEvent.change(within(dialog).getByLabelText(/^Context/), {
+      target: { value: 'person' },
+    });
+    expect(within(dialog).queryByText(/already has a translation/)).toBeNull();
+    await userEvent.click(save);
+    await waitFor(() =>
+      expect(saveLexiconEntry).toHaveBeenCalledWith(
+        expect.objectContaining({ key: 'Name', context: 'person' }),
+        expect.anything(),
+      ),
+    );
+  });
+
   it('adds a missing plural form with the category preselected', async () => {
     renderPage();
     await userEvent.click(

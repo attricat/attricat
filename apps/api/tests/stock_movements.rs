@@ -1091,6 +1091,28 @@ async fn a_movement_target_keeps_the_key_movements_find_it_by(pool: PgPool) {
     )
     .await;
     assert_eq!(body["error"]["details"]["attribute"], "product");
+    // So is a key written by a transaction that started after this write but
+    // committed while the write waited for its lock.
+    sqlx::query(
+        "UPDATE attribute_values SET created_at = now() + interval '1 hour' WHERE record_id = $1",
+    )
+    .bind(stock_item)
+    .execute(&pool)
+    .await
+    .unwrap();
+    expect_error(
+        client
+            .put(format!("{base_url}/records/{stock_item}"))
+            .json(&json!({
+                "relationships": [{"attribute_code": "product", "target_record_ids": [nut["id"]]}]
+            }))
+            .send()
+            .await
+            .unwrap(),
+        StatusCode::CONFLICT,
+        "movement_target_key_immutable",
+    )
+    .await;
     // Other fields of the stock item stay editable.
     expect_success(
         client

@@ -17,7 +17,9 @@ import {
 } from '@mui/material';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { BlueprintLabel } from './BlueprintLabel';
+import { freshnessBandTranslationKeys } from './constants';
 import { formatBytes } from '../../components/formatBytes';
+import { useNumberFormat } from '../../numbers/useNumberFormat';
 import { Timestamp } from '../../time/Timestamp';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import type {
@@ -67,6 +69,7 @@ export const BlueprintHealthSection = ({
   query,
 }: SectionProps<BlueprintHealth>) => {
   const { t } = useTranslation();
+  const number = useNumberFormat();
 
   return (
     <Paper sx={{ mt: 4, overflowX: 'auto' }}>
@@ -98,9 +101,9 @@ export const BlueprintHealthSection = ({
                   outdatedRecords={blueprint.outdated_records}
                 />
               </TableCell>
-              <TableCell>{blueprint.active_records}</TableCell>
-              <TableCell>{blueprint.outdated_records}</TableCell>
-              <TableCell>{blueprint.stale_records}</TableCell>
+              <TableCell>{number.format(blueprint.active_records)}</TableCell>
+              <TableCell>{number.format(blueprint.outdated_records)}</TableCell>
+              <TableCell>{number.format(blueprint.stale_records)}</TableCell>
               <TableCell>
                 <Timestamp
                   fallback={t('dataHealth.never')}
@@ -118,6 +121,7 @@ export const BlueprintHealthSection = ({
 
 export const FreshnessSection = ({ query }: SectionProps<FreshnessBand>) => {
   const { t } = useTranslation();
+  const number = useNumberFormat();
 
   return (
     <Paper sx={{ mt: 4, p: 2 }}>
@@ -129,10 +133,12 @@ export const FreshnessSection = ({ query }: SectionProps<FreshnessBand>) => {
         {(query.data ?? []).map((band) => (
           <Box key={band.label}>
             <Typography component="p" variant="h5">
-              {band.records}
+              {number.format(band.records)}
             </Typography>
             <Typography color="textSecondary" variant="body2">
-              {band.label}
+              {t(freshnessBandTranslationKeys[band.label] ?? '', {
+                defaultValue: band.label,
+              })}
             </Typography>
           </Box>
         ))}
@@ -175,6 +181,7 @@ export const CompletenessSection = ({
   query,
 }: AccordionProps<CompletenessHealth>) => {
   const { t } = useTranslation();
+  const number = useNumberFormat();
 
   return (
     <LazyAccordion
@@ -206,8 +213,10 @@ export const CompletenessSection = ({
                   outdatedRecords={item.outdated_records}
                 />
               </TableCell>
-              <TableCell>{item.active_records}</TableCell>
-              <TableCell>{item.default_complete_records}</TableCell>
+              <TableCell>{number.format(item.active_records)}</TableCell>
+              <TableCell>
+                {number.format(item.default_complete_records)}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -221,6 +230,7 @@ export const ContextCoverageSection = ({
   query,
 }: AccordionProps<ContextHealth>) => {
   const { t } = useTranslation();
+  const number = useNumberFormat();
 
   return (
     <LazyAccordion
@@ -240,8 +250,8 @@ export const ContextCoverageSection = ({
           {(query.data ?? []).map((item) => (
             <TableRow key={item.code}>
               <TableCell>{item.code}</TableCell>
-              <TableCell>{item.direct_records}</TableCell>
-              <TableCell>{item.direct_values}</TableCell>
+              <TableCell>{number.format(item.direct_records)}</TableCell>
+              <TableCell>{number.format(item.direct_values)}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -255,6 +265,7 @@ export const RelationshipIntegritySection = ({
   query,
 }: AccordionProps<RelationshipHealth>) => {
   const { t } = useTranslation();
+  const number = useNumberFormat();
 
   return (
     <LazyAccordion
@@ -276,8 +287,8 @@ export const RelationshipIntegritySection = ({
             <TableRow key={`${item.source_blueprint}-${item.attribute_code}`}>
               <TableCell>{item.source_blueprint}</TableCell>
               <TableCell>{item.attribute_code}</TableCell>
-              <TableCell>{item.active_edges}</TableCell>
-              <TableCell>{item.deleted_targets}</TableCell>
+              <TableCell>{number.format(item.active_edges)}</TableCell>
+              <TableCell>{number.format(item.deleted_targets)}</TableCell>
             </TableRow>
           ))}
         </TableBody>

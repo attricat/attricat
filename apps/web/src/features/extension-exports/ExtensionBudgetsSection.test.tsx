@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import '../../i18n';
-import { clearBudget, listBudgets } from './api';
+import { clearBudget, listBudgets, setBudget } from './api';
 import { ExtensionBudgetsSection } from './ExtensionBudgetsSection';
 
 vi.mock('./api', () => ({
@@ -46,5 +46,30 @@ describe('ExtensionBudgetsSection', () => {
       expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull(),
     );
     expect((requests as HTMLInputElement).value).toBe('100');
+  });
+
+  it("drops a refused budget's error once the budget is reset", async () => {
+    vi.mocked(listBudgets).mockResolvedValue([
+      {
+        host_permission_id: 'shop-api',
+        declared,
+        lowered: { requests: 10, per_seconds: 60 },
+      },
+    ]);
+    vi.mocked(setBudget).mockRejectedValue(new Error('Too many requests'));
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ExtensionBudgetsSection canManage extensionId="acme.shop" />
+      </QueryClientProvider>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Lower' }));
+    await screen.findByText('Too many requests');
+
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Too many requests')).toBeNull(),
+    );
   });
 });

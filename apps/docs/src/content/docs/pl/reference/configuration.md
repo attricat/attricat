@@ -138,7 +138,7 @@ API uruchamia proces roboczy zadań dla wykonań agentów, reguł i przepływów
 | `TASK_WORKER_ID` | Losowy dla każdego procesu | Stała nazwa procesu roboczego zadań w tym procesie, od 1 do 128 bajtów. |
 | `TASK_WORKER_CONCURRENCY` | `8` | Liczba zadań uruchamianych przez ten proces jednocześnie. |
 | `TASK_WORKER_POLL_MILLIS` | `250` | Opóźnienie w stanie bezczynności między odpytaniami o nowe zadania. |
-| `TASK_WORKER_SHUTDOWN_GRACE_SECONDS` | `30` | Ile czasu przy zamykaniu mają uruchomione zadania na zakończenie. Niezakończone zadania są podejmowane ponownie po wygaśnięciu ich dzierżawy. |
+| `TASK_WORKER_SHUTDOWN_GRACE_SECONDS` | `30` | Ile czasu przy zamykaniu mają uruchomione zadania na zakończenie. Niezakończone zadania wracają do kolejki, a ponowne uruchomienie nie liczy się jako nieudana próba. |
 | `EVENT_DISPATCHER_LEASE_SECONDS` | `30` | Jak długo jedna próba dostarczenia utrzymuje dzierżawę. Krótsza dzierżawa zwiększa ryzyko podwójnego dostarczenia. |
 | `EVENT_DISPATCHER_RETRY_INITIAL_SECONDS` | `1` | Opóźnienie pierwszej ponownej próby po nieudanym dostarczeniu. Opóźnienia podwajają się po każdym niepowodzeniu. |
 | `EVENT_DISPATCHER_RETRY_MAX_SECONDS` | `60` | Górna granica opóźnienia ponownej próby. |
@@ -175,7 +175,7 @@ Co minutę API usuwa w małych partiach stare dane operacyjne: zakończoną prac
 | `AUDIT_EVENT_RETENTION_DAYS` | Nieustawione | Wpisy dziennika audytu. Bez ustawienia dziennik audytu jest przechowywany bezterminowo. |
 | `READ_NOTIFICATION_RETENTION_DAYS` | Nieustawione | Przeczytane powiadomienia. Nieprzeczytane nigdy nie są usuwane. Bez ustawienia są przechowywane bezterminowo. |
 
-Usuwane są też zakończone okna limitów logowania i resetowania hasła; nie wymagają ustawienia. To samo dotyczy stanu rozszerzeń: odrzucone i nieudane dostarczenia do rozszerzeń są usuwane po 30 dniach, publiczne linki do plików dzień po wygaśnięciu, niedokończone autoryzacje połączeń rozszerzeń w przeglądarce po wygaśnięciu, żądania ponowienia eksportu po 7 dniach, a ładunki webhooków zachowane przez rozszerzenia również po 7 dniach. Rozmowy z agentami, historia statusów i zatwierdzeń rekordów, historia migracji oraz definicje konektorów nigdy nie są usuwane przez czyszczenie.
+Usuwane są też zakończone okna limitów logowania i resetowania hasła; nie wymagają ustawienia. To samo dotyczy stanu rozszerzeń: odrzucone i nieudane dostarczenia do rozszerzeń są usuwane po 30 dniach, publiczne linki do plików dzień po wygaśnięciu, niedokończone autoryzacje połączeń rozszerzeń w przeglądarce po wygaśnięciu, żądania ponowienia eksportu po 7 dniach, a ładunki webhooków zachowane przez rozszerzenia również po 7 dniach. Rozmowy z agentami, historia statusów i zatwierdzeń rekordów, historia migracji, definicje konektorów oraz [tłumaczenia](/pl/builders/translations/) nigdy nie są usuwane przez czyszczenie.
 
 Liczby dni muszą być dodatnimi liczbami całkowitymi. Nieprawidłowa wartość przerywa start.
 
@@ -185,7 +185,7 @@ Attricat przechowuje przesłane pliki, wygenerowane warianty obrazów, artefakty
 
 | Zmienna | Opis |
 | --- | --- |
-| `S3_ENDPOINT` | Bezwzględny adres URL HTTP(S) usługi zgodnej z S3. |
+| `S3_ENDPOINT` | Bezwzględny adres URL HTTP(S) usługi zgodnej z S3. Certyfikat HTTPS musi pochodzić z publicznego urzędu certyfikacji; prywatny nie jest obsługiwany. |
 | `S3_REGION` | Region podpisywania. |
 | `S3_BUCKET` | Nazwa istniejącego zasobnika. W produkcji Attricat go nie tworzy. |
 | `S3_ACCESS_KEY_ID` | Identyfikator klucza dostępu. Jego klucz tajny to sekret `s3_secret_access_key`. |
@@ -274,6 +274,7 @@ Z API Responses Attricat prosi dostawcę, by niczego nie przechowywał. Gdy usta
 | Zmienna | Domyślnie | Opis |
 | --- | --- | --- |
 | `EXTENSION_OFFICIAL_REGISTRY` | `attricat/attricat-extensions` | `owner/repository` w GitHubie używane jako wbudowany rejestr rozszerzeń każdego obszaru roboczego. |
+| `INSTALL_DEFAULT_EXTENSIONS` | `true` | Czy każdy obszar roboczy dostaje z oficjalnego rejestru domyślne rozszerzenia Attricat, takie jak import i eksport CSV. `false` niczego nie instaluje, a zainstalowane rozszerzenia pozostawia bez zmian. |
 | `EXTENSIONS_MODE` | `enabled` | Wyłącznik awaryjny. Ustaw `disabled`, aby zatrzymać w całym wdrożeniu wykonywanie rozszerzeń, dostarczanie artefaktów, polecenia, magazyn, wywołania hosta i dostarczanie zdarzeń. Instalacje i przyznane uprawnienia pozostają bez zmian. Każda inna wartość przerywa start. Zmiana działa po ponownym uruchomieniu API. |
 | `EXTENSION_DENYLIST` | Pusta | Rozdzielona przecinkami lista identyfikatorów rozszerzeń (`acme.inventory`) lub konkretnych wydań (`acme.inventory@<release-uuid>`) do zablokowania. Odczytywana przy starcie i sprawdzana przy każdym wywołaniu w czasie działania. |
 | `EXTENSION_PUBLIC_FILE_BASE_URL` | Pod `ATTRICAT_WEB_URL` | Osiągalny z zewnątrz bazowy adres URL publicznych linków do plików wydawanych przez rozszerzenia, zakończony `/api/public/extension-files/`, np. `https://attricat.example.com/api/public/extension-files/`. Marketplace'y pobierają z niego zdjęcia ofert. Musi to być adres HTTP(S) zakończony `/`. Bez niego rozszerzenia nie mogą wydawać linków do plików. |

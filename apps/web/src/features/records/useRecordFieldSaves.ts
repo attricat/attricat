@@ -125,6 +125,14 @@ export const useRecordFieldSaves = ({
     if (wasPending !== isPending) reportPending(isPending);
   };
 
+  /** With nothing left to save, a failure other than a conflict is over. */
+  const settledFailure = (
+    pending: Readonly<Record<string, string>>,
+  ): Partial<State> =>
+    Object.keys(pending).length === 0 && !current.current.conflict
+      ? { error: null }
+      : {};
+
   // While idle, a newer server version (another editor, an attachment, a file
   // upload) is the baseline instead of a conflict. Render shows it; the next
   // commit adopts it. The same version counts too: a save can change other
@@ -290,7 +298,7 @@ export const useRecordFieldSaves = ({
       else next[code] = value;
     }
     // A new change supersedes what the last save could undo.
-    publish({ pending: next, lastSave: null });
+    publish({ pending: next, lastSave: null, ...settledFailure(next) });
     void flush();
   };
 
@@ -357,10 +365,7 @@ export const useRecordFieldSaves = ({
     revert: (code: string) => {
       const pending = { ...current.current.pending };
       delete pending[code];
-      // With nothing left to save, the failure no longer applies.
-      const settled =
-        Object.keys(pending).length === 0 && !current.current.conflict;
-      publish({ pending, ...(settled && { error: null }) });
+      publish({ pending, ...settledFailure(pending) });
     },
     /** Resends pending changes, for example after a network failure. */
     retry: () => {

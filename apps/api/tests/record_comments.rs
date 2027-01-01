@@ -273,3 +273,30 @@ async fn comments_have_stable_bounded_pagination(pool: PgPool) {
     );
     server.abort();
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn comments_are_readable_while_a_write_holds_the_record(pool: PgPool) {
+    let (base, server) = start_server(pool.clone()).await;
+    let owner = authenticated_client();
+    let blueprint = create_blueprint(&owner, &base, BLUEPRINT).await;
+    let record = create_record(&owner, &base, &blueprint).await;
+    let id = record["id"].as_str().unwrap();
+    let mut write = pool.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM records WHERE id = $1::uuid FOR UPDATE")
+        .bind(id)
+        .execute(&mut *write)
+        .await
+        .unwrap();
+    for path in ["comments", "comments/count"] {
+        let response = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            owner.get(format!("{base}/records/{id}/{path}")).send(),
+        )
+        .await
+        .unwrap_or_else(|_| panic!("{path} waited for the write"))
+        .unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+    }
+    write.rollback().await.unwrap();
+    server.abort();
+}

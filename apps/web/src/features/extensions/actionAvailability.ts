@@ -1,6 +1,10 @@
 import type { ActionTarget } from './actions';
 import type { ExtensionContribution } from './api';
-import { contributionKinds, extensionOutlets } from './constants';
+import {
+  contributionKinds,
+  extensionOutlets,
+  operationScopes,
+} from './constants';
 import { actionStateKey, type ActionState } from './fieldNotesData';
 
 export type ActionAvailability =
@@ -15,7 +19,7 @@ export type ActionAvailability =
  */
 export const actionAvailability = (
   action: Pick<ExtensionContribution, 'extension_id' | 'id' | 'when'> &
-    Partial<Pick<ExtensionContribution, 'invoke'>>,
+    Partial<Pick<ExtensionContribution, 'invoke' | 'operation_scope'>>,
   target: ActionTarget,
   states?: ReadonlyMap<string, ActionState>,
 ): ActionAvailability => {
@@ -23,6 +27,7 @@ export const actionAvailability = (
   const count = target.recordIds.length;
   const tags = target.recordTags;
   const hidden =
+    (action.operation_scope === operationScopes.search && !target.search) ||
     (target.canRunCommands === false &&
       action.invoke &&
       'command' in action.invoke) ||

@@ -2,7 +2,7 @@ import { navigationRoutes } from '../../components/navigation';
 import { viewBlockTypes } from '../views/schemas';
 import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { PageContainer } from '../../components/PageContainer';
 import {
   SavedSearchesButton,
@@ -10,8 +10,10 @@ import {
 } from '../saved-views/SavedSearchControls';
 import { SavedSearchTabs } from '../saved-views/SavedSearchTabs';
 import type { SavedView } from '../saved-views/schemas';
+import { explorerActionSurface } from './explorerActionSurfaces';
+import { useExplorerActionPalette } from './useExplorerPaletteSurfaces';
 import { ExplorerBrowseRail } from './ExplorerBrowseRail';
-import { ExplorerRecordPanel } from './ExplorerRecordPanel';
+import { LazyExplorerRecordPanel } from './LazyExplorerRecordPanel';
 import { usePanelRecordId, usePanelRecordReader } from './panelRecord';
 import { ExplorerFilterBar } from './ExplorerFilterBar';
 import { ExplorerLoadErrors } from './ExplorerLoadErrors';
@@ -87,6 +89,7 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
     blueprints,
     canSearch,
     contextCode,
+    contextId,
     contexts,
     currentBlueprint,
     relationshipFields,
@@ -130,6 +133,16 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
     ),
     search,
   );
+  // Also in a locked Explorer: that is how navigation shortcuts open it.
+  const extensionSurface =
+    selectedBlueprint.data && !blueprintMissing && !isPicker
+      ? explorerActionSurface(
+          selectedBlueprint.data.blueprint,
+          contextId,
+          canSearch ? data.searchScope : undefined,
+        )
+      : undefined;
+  useExplorerActionPalette(extensionSurface);
   const blueprintName =
     (selectedBlueprint.data &&
       lexiconText(selectedBlueprint.data.blueprint.name)) ??
@@ -187,9 +200,7 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
             }
             locked={Boolean(search.locked)}
             relationshipFacets={search.relationshipFacets}
-            exportScope={
-              canSearch && !blueprintMissing ? data.searchScope : undefined
-            }
+            extensionSurface={extensionSurface}
           />
           <ExplorerLoadErrors
             blueprintMissing={blueprintMissing}
@@ -364,13 +375,15 @@ const ExplorerPanelSlot = ({
   const recordId = usePanelRecordId();
   if (recordId === undefined) return null;
   return (
-    <ExplorerRecordPanel
-      contextId={contextId}
-      recordId={recordId}
-      key={recordId}
-      onClose={onClose}
-      onOpenRecord={onOpenRecord}
-      resultIds={resultIds}
-    />
+    <Suspense fallback={null}>
+      <LazyExplorerRecordPanel
+        contextId={contextId}
+        recordId={recordId}
+        key={recordId}
+        onClose={onClose}
+        onOpenRecord={onOpenRecord}
+        resultIds={resultIds}
+      />
+    </Suspense>
   );
 };

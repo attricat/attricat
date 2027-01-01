@@ -438,3 +438,62 @@ async fn auto_approval_applies_its_holders_edits_to_the_record_and_asks_for_the_
     api_server.abort();
     provider.abort();
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_record_form_offers_only_values_people_may_save(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let blueprint = create_blueprint(
+        &client,
+        &base_url,
+        r#"format_version: 1
+code: bin
+name: Bin
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [title]
+attributes:
+  - code: title
+    value_type: string
+  - code: number
+    value_type: string
+    generated: {format: 'BIN-{n:03}'}
+  - code: quantity
+    value_type: number
+    balance: {min: 0}
+"#,
+    )
+    .await;
+    let record_id: Uuid = create_record(&client, &base_url, &blueprint).await["id"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let repository =
+        AttricatRepository::system(pool).for_workspace(BOOTSTRAP_WORKSPACE_ID.parse().unwrap());
+    let form = attricat_agent_runtime::record_form::RecordForm::load(
+        &repository,
+        record_id,
+        None,
+        Default::default(),
+    )
+    .await
+    .unwrap();
+    let offered: Vec<Value> = form.describe()["editable_fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|field| field["code"].clone())
+        .collect();
+    assert_eq!(offered, ["title"]);
+    let proposal = form
+        .proposal(&json!({
+            "fields": {"title": "Shelf", "number": "BIN-900", "quantity": "5"},
+            "explanation": "",
+        }))
+        .unwrap();
+    assert_eq!(proposal.fields.into_keys().collect::<Vec<_>>(), ["title"]);
+    server.abort();
+}

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import { z } from 'zod';
+import type { RecordSearchScope } from '../records/api';
 import type { ExtensionContribution } from './api';
 import {
   actionContextVersion,
@@ -23,6 +24,11 @@ export type ActionTarget = {
   recordIds: readonly string[];
   /** The field a field-note badge's action was chosen for. */
   attributeCode?: string;
+  /**
+   * The search whose results a search operation runs on: the Explorer's own
+   * for its toolbar, one for exactly the selected records for a selection.
+   */
+  search?: RecordSearchScope;
   /** What the surface knows for `when` conditions; unknown never hides. */
   blueprintCode?: string;
   canWrite?: boolean;

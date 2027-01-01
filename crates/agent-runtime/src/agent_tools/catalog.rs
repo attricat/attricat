@@ -88,7 +88,7 @@ pub(super) async fn get_blueprint(
                     .await?
                     .is_some() =>
             {
-                RepositoryError::NotFound("blueprint").into()
+                RepositoryError::NotFound("blueprint revision").into()
             }
             _ => unknown_blueprint(repository, &input.code).await,
         });

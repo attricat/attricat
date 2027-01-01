@@ -258,15 +258,14 @@ Show an API failure by its `code`, not its `message`:
 `ExplorerColumnPreferencesDialog.tsx` (Explorer column order) is the reference
 implementation. Follow it for any new drag interaction.
 
-- Use dnd-kit's React package: `DragDropProvider` from `@dnd-kit/react`,
-  `useSortable` from `@dnd-kit/react/sortable` and `move` from
-  `@dnd-kit/helpers`. Do not hand-roll HTML5 drag events or add another drag
-  library. The `@dnd-kit/*` packages are pre-1.0 and pinned to one exact
+- Use dnd-kit's React package: `DragDropProvider` from `@dnd-kit/react` and
+  `useSortable` from `@dnd-kit/react/sortable`. Do not hand-roll HTML5 drag
+  events or add another drag library. The `@dnd-kit/*` packages are pre-1.0 and pinned to one exact
   version; upgrade them together.
-- Start drags from a dedicated handle: a small `IconButton` with
-  `GripVerticalIcon`, wired to `handleRef`, with `touchAction: 'none'` and an
-  accessible name that includes the item (for example "Drag to reorder
-  Title"). The rest of the row, such as checkboxes and buttons, stays usable.
+- Start drags from a dedicated handle: `DragHandle` from
+  `src/components/DragHandle.tsx`, wired to `handleRef`, with a label that
+  includes the item (for example "Drag to reorder Title"). The rest of the
+  row, such as checkboxes and buttons, stays usable.
 - Dragging must never be the only way to make a change. Keep an explicit
   alternative, such as move up/down buttons, so people who cannot drag can
   still reorder (WCAG 2.5.7).
@@ -276,8 +275,9 @@ implementation. Follow it for any new drag interaction.
   raw item IDs. Replace them with `dragAnnouncementPlugins` from
   `src/components/dragAccessibility.ts`, which announces translated text
   with item labels and positions.
-- Update state once, in `onDragEnd`. Ignore cancelled drags and apply
-  `move(items, event)`. Let dnd-kit's optimistic sorting move items during the
+- Update state once, in `onDragEnd`, with `droppedOrder(ids, event)` from
+  `src/components/droppedOrder.ts`. dnd-kit's own `move` loses a drop that
+  ends over no target, which happens when the pointer rests first. Let dnd-kit's optimistic sorting move items during the
   drag, and do not persist on `dragover`.
 - To drop an item on a target instead of reordering a list, as the Explorer
   board does with cards and columns, use `useDraggable` and `useDroppable`
@@ -290,11 +290,10 @@ implementation. Follow it for any new drag interaction.
   (`Feedback.configure({ dropAnimation: null })`): dnd-kit waits for the
   animation of an element that is gone and ignores the next drag.
 - Constrain list drags to one axis (`RestrictToVerticalAxis` from
-  `@dnd-kit/abstract/modifiers`). Lift the dragged item with theme tokens: a
-  `boxShadow` plus a `divider` outline, because shadows barely show in dark
-  mode.
+  `@dnd-kit/abstract/modifiers`). Lift the dragged item with `liftedSx` from
+  `src/components/dragStyles.ts`.
 - dnd-kit adds about 40 KiB gzip. Keep drag UIs out of the startup bundle by
-  loading their component with `lazy()` when it sits on an initial route (see
+  loading their component with `lazyComponent()` when it sits on an initial route (see
   [Bundle size](#bundle-size)).
 - jsdom has no layout, so unit tests cover labels, instructions and the
   non-drag controls (the test setup stubs `ResizeObserver`). Cover real
@@ -321,6 +320,12 @@ against that documentation page first.
   or imports that affect the client bundle. It enforces a 320 KiB gzip budget
   for JavaScript synchronously loaded by `index.html`; keep new code behind
   route or component boundaries when it is not needed at application startup.
+- Load a component on demand with `lazyComponent` from
+  `src/components/lazyComponent.ts`, not React's `lazy`: a tab opened before a
+  deployment names chunks that no longer exist, and `lazyComponent` reloads the
+  page once instead of failing for good. Give decoration that the page works
+  without a `catch` fallback instead, as `NavigationIcon` does. Load the Monaco
+  editors through `LazyYamlEditor` and `LazyYamlDiffEditor`.
 
 ## Testing
 

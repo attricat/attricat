@@ -31,6 +31,7 @@ export const hostBrokerDependencies = ({
       search: { tab },
     }),
   queryClient,
+  actionSearch: useActionDialogStore.getState().dialog?.search,
   closeActionDialog: useActionDialogStore.getState().close,
   onRunStarted: (runId, recordIds) =>
     notifyRunStarted(runId, navigate, recordIds),

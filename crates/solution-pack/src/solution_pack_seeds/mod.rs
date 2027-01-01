@@ -86,6 +86,8 @@ pub struct SeedWorkflow {
     pub enabled: bool,
     /// Native workflow YAML without pack-only keys, still using the pack-local code.
     pub definition: String,
+    /// Pack blueprints the event triggers name, by logical key.
+    pub referenced_blueprints: BTreeSet<String>,
     pub compiled: attricat_workflow::CompiledWorkflow,
 }
 
@@ -100,6 +102,9 @@ pub struct SeedSavedSearch {
     pub blueprint: String,
     pub context: Option<String>,
     pub referenced_blueprints: BTreeSet<String>,
+    /// The filter and facet fields whose first segment is the pack-local code
+    /// of a linking blueprint, with that blueprint's logical key.
+    pub reverse_hops: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug)]
@@ -595,6 +600,7 @@ fn validate_workflow(
     // Actions can only touch records of the blueprints some trigger admits;
     // a trigger without a blueprint filter admits every pack blueprint.
     let mut admitted = Vec::new();
+    let mut referenced_blueprints = BTreeSet::new();
     for trigger in &compiled.triggers {
         let attricat_workflow::Trigger::Event {
             attributes,
@@ -613,6 +619,11 @@ fn validate_workflow(
                 "workflow '{key}' trigger names blueprint '{code}' that the pack does not declare"
             ));
         }
+        referenced_blueprints.extend(
+            all.iter()
+                .filter(|blueprint| codes.iter().any(|code| code == blueprint.code()))
+                .map(|blueprint| blueprint.key().to_owned()),
+        );
         let scope = all
             .iter()
             .copied()
@@ -644,6 +655,7 @@ fn validate_workflow(
         code: compiled.code.clone(),
         enabled,
         definition,
+        referenced_blueprints,
         compiled,
     })
 }
@@ -775,6 +787,7 @@ fn validate_saved_search(
         .values()
         .map(|blueprint| (blueprint.code(), blueprint))
         .collect::<HashMap<_, _>>();
+    let mut reverse_hops = BTreeMap::new();
     if let Some(field) = state
         .get("sort")
         .and_then(|sort| sort["field"].as_str())
@@ -793,6 +806,11 @@ fn validate_saved_search(
         let field = filter["field"].as_str().expect("validated filter field");
         let value_type = walk_explorer_field(target, field, &by_code, &mut referenced_blueprints)
             .map_err(|reason| invalid_state(&reason))?;
+        if let Some((source, _)) = reverse_hop(target, field, &by_code, &mut referenced_blueprints)
+            .map_err(|reason| invalid_state(&reason))?
+        {
+            reverse_hops.insert(field.to_owned(), source.key().to_owned());
+        }
         if filter["operator"] == saved_search::FILTER_OPERATOR_IS_SET && !value_type.is_scalar() {
             return Err(invalid_state(&format!(
                 "presence filter '{field}' must select a scalar attribute"
@@ -814,6 +832,11 @@ fn validate_saved_search(
         let relationship =
             validate_relationship_path(target, field, &by_code, &mut referenced_blueprints)
                 .map_err(|reason| invalid_state(&reason))?;
+        if let Some((source, _)) = reverse_hop(target, field, &by_code, &mut referenced_blueprints)
+            .map_err(|reason| invalid_state(&reason))?
+        {
+            reverse_hops.insert(field.to_owned(), source.key().to_owned());
+        }
         if let Some(hierarchy) = facet.get("hierarchyField").and_then(Value::as_str) {
             // A tree facet's nodes are its relationship's single target, or
             // the searched blueprint itself for its own tree.
@@ -865,6 +888,7 @@ fn validate_saved_search(
         blueprint,
         context,
         referenced_blueprints,
+        reverse_hops,
     })
 }
 

@@ -7,6 +7,7 @@
 
 use std::time::Duration;
 
+use attricat_repository::repository::AttricatRepository;
 use uuid::Uuid;
 
 use super::unified::host_unified::attricat::host::outcomes as wit;
@@ -101,7 +102,7 @@ impl InvocationFailure {
 }
 
 /// The code of a rejection whose component gave none, or an unusable one.
-pub const DEFAULT_REJECTION_CODE: &str = "rejected";
+const DEFAULT_REJECTION_CODE: &str = "rejected";
 
 /// A 1.3 command's refusal, for the person who invoked the command.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -121,6 +122,28 @@ impl CommandRejection {
                 DEFAULT_REJECTION_CODE.into()
             },
             message: bounded_text(message, MAX_OUTCOME_MESSAGE_BYTES),
+        }
+    }
+
+    /// The refusal as it may be shown to whoever ran the command, without any
+    /// secret the component read. A code that carried one is replaced whole.
+    pub async fn without_secrets(
+        self,
+        repository: &AttricatRepository,
+        extension_id: &str,
+    ) -> Self {
+        let checked_code = repository
+            .without_extension_secrets(extension_id, &self.code)
+            .await;
+        Self {
+            code: if checked_code == self.code {
+                self.code
+            } else {
+                DEFAULT_REJECTION_CODE.into()
+            },
+            message: repository
+                .without_extension_secrets(extension_id, &self.message)
+                .await,
         }
     }
 }

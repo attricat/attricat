@@ -1,5 +1,7 @@
 //! Guards that keep applied movements consistent across edits, status changes and deletion.
 
+use std::collections::hash_map::Entry;
+
 use super::*;
 
 impl AttricatRepository {
@@ -121,15 +123,23 @@ impl AttricatRepository {
         self.lock_relationship_cardinality_writes(transaction)
             .await?;
         let mut rows = BTreeSet::from([record_id]);
-        self.collect_movement_targets(
-            transaction,
-            (record_id, blueprint_id, blueprint_version),
-            &own,
-            default_context_id,
-            &mut rows,
-        )
-        .await?;
+        if !own.is_empty() {
+            let (_, value_types) = self
+                .revision_value_types(transaction, blueprint_id, blueprint_version)
+                .await?;
+            self.collect_movement_targets(
+                transaction,
+                record_id,
+                &own,
+                &value_types,
+                default_context_id,
+                &mut rows,
+            )
+            .await?;
+        }
         for line in &lines {
+            // The lines share a few revisions of one blueprint.
+            let mut line_value_types: HashMap<i64, HashMap<String, ValueType>> = HashMap::new();
             let triggered: Vec<&MovementDefinition> = line
                 .movements
                 .iter()
@@ -142,7 +152,7 @@ impl AttricatRepository {
                 .collect();
             let relationships = trigger_relationships(triggered.iter().copied());
             for relationship in relationships {
-                for line_id in self
+                for (line_id, line_version) in self
                     .linked_lines(
                         transaction,
                         line,
@@ -153,20 +163,20 @@ impl AttricatRepository {
                     .await?
                 {
                     rows.insert(line_id);
-                    let Some((line_blueprint, line_version)) = sqlx::query_as::<_, (Uuid, i64)>(
-                        "SELECT blueprint_id, blueprint_version FROM records WHERE workspace_id = $1 AND id = $2",
-                    )
-                    .bind(self.workspace_id.0)
-                    .bind(line_id)
-                    .fetch_optional(&mut **transaction)
-                    .await?
-                    else {
-                        continue;
+                    let value_types = match line_value_types.entry(line_version) {
+                        Entry::Occupied(known) => known.into_mut(),
+                        Entry::Vacant(unknown) => {
+                            let (_, value_types) = self
+                                .revision_value_types(transaction, line.blueprint_id, line_version)
+                                .await?;
+                            unknown.insert(value_types)
+                        }
                     };
                     self.collect_movement_targets(
                         transaction,
-                        (line_id, line_blueprint, line_version),
+                        line_id,
                         &triggered,
+                        value_types,
                         default_context_id,
                         &mut rows,
                     )
@@ -174,19 +184,17 @@ impl AttricatRepository {
                 }
             }
         }
-        for row in rows {
-            self.lock_record(transaction, row).await?;
-        }
-        Ok(())
+        self.lock_records(transaction, &rows).await
     }
 
-    /// Adds the existing targets of `owner`'s `movements`, found from its
-    /// saved values, to `rows`.
+    /// Adds the existing targets of `owner_id`'s `movements`, found from its
+    /// saved values, to `rows`. `value_types` are those of its revision.
     pub(super) async fn collect_movement_targets(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
-        (owner_id, blueprint_id, blueprint_version): (Uuid, Uuid, i64),
+        owner_id: Uuid,
         movements: &[&MovementDefinition],
+        value_types: &HashMap<String, ValueType>,
         default_context_id: Uuid,
         rows: &mut BTreeSet<Uuid>,
     ) -> Result<(), RepositoryError> {
@@ -196,16 +204,13 @@ impl AttricatRepository {
         let inputs = self
             .saved_inputs(transaction, owner_id, default_context_id)
             .await?;
-        let (_, value_types) = self
-            .revision_value_types(transaction, blueprint_id, blueprint_version)
-            .await?;
         for movement in movements {
             if let Some(target) = self
                 .movement_target_lookup(
                     transaction,
                     movement,
                     &inputs,
-                    &value_types,
+                    value_types,
                     default_context_id,
                 )
                 .await?
@@ -359,7 +364,7 @@ impl AttricatRepository {
                     AND a.code = $3
                    JOIN records line ON line.id = m.record_id AND line.workspace_id = m.workspace_id
                     AND line.blueprint_id = $4 AND line.deleted_at IS NULL
-                   WHERE m.workspace_id = $1 AND m.applied_at < now())"#,
+                   WHERE m.workspace_id = $1 AND m.applied_at <> now())"#,
         )
         .bind(self.workspace_id.0)
         .bind(order_id)

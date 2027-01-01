@@ -148,7 +148,8 @@ pub async fn resolve(
         (None, Some(filter)) => {
             let values = proposal
                 .values
-                .ok_or_else(|| invalid("a filter needs values to set on every match"))?;
+                .ok_or_else(|| invalid("a filter needs values to set on every match"))
+                .and_then(checked_values)?;
             let selection = json!({"filter": {
                 "blueprint": {"code": filter.blueprint.code, "version": filter.blueprint.version},
                 "attribute_filters": filter.attribute_filters.iter().map(|filter| json!({"field": filter.field, "operator": filter.operator, "value": filter.value})).collect::<Vec<_>>(),

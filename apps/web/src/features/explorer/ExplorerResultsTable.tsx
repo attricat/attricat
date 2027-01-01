@@ -3,7 +3,6 @@ import { getCoreRowModel, useLegacyTable } from '@tanstack/react-table/legacy';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Paper } from '@mui/material';
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -12,10 +11,13 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BlueprintWithAttributes, RecordItem } from '../records/api';
+import type {
+  BlueprintWithAttributes,
+  RecordItem,
+  RecordSearchScope,
+} from '../records/api';
 import { DeleteRecordDialog } from '../records/components/DeleteRecordDialog';
 import { DeleteRecordsDialog } from '../records/components/DeleteRecordsDialog';
-import { DuplicateRecordDialog } from '../records/components/DuplicateRecordDialog';
 import { useRecordBlueprintRevision } from '../records/useRecordPreviewData';
 import {
   estimatedResultRowHeight,
@@ -26,10 +28,8 @@ import { ExplorerSortContext } from './explorerSortContext';
 import { recordIdsQuery } from './querySyntax';
 import { RecordActionsMenu } from './RecordActionsMenu';
 import { useRelationshipPickerSession } from './relationshipPickerSession';
-import {
-  ExplorerBulkExtensionActions,
-  ExplorerExtensionActions,
-} from './ExplorerExtensionActions';
+import { explorerBulkActionSurface } from './explorerActionSurfaces';
+import { ExplorerBulkExtensionActions } from './ExplorerExtensionActions';
 import { ExplorerResultsToolbar } from './ExplorerResultsToolbar';
 import type { ActionMenuPosition, OpenRecordPanel } from './ExplorerTableCells';
 import type { AttributeFilterDraft } from './attributeFilterValues';
@@ -38,7 +38,7 @@ import { SendSelectedToAgentDialog } from './SendSelectedToAgentDialog';
 import { useRecordPublicationActions } from './useRecordPublicationActions';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import type { ExplorerSelection } from './useExplorerSelection';
-import { useExplorerPaletteSurfaces } from './useExplorerPaletteSurfaces';
+import { useExplorerSelectionPalette } from './useExplorerPaletteSurfaces';
 import { useExplorerResultColumns } from './useExplorerResultColumns';
 import { VirtualizedExplorerTable } from './VirtualizedExplorerTable';
 import { lexiconText } from '../lexicon/lexicon';
@@ -47,15 +47,17 @@ import { RecordIcon } from '../../components/systemIcons';
 import { useCan, useCanOn } from '../auth/useCan';
 import { capabilities, accessTargetKinds } from '../auth/capabilities';
 import { ExplorerFieldNotesProvider } from '../extensions/ExplorerFieldNotes';
+import { lazyComponent } from '../../components/lazyComponent';
 
-// The column dialog carries drag-and-drop; load it when first opened so it
-// stays out of the Explorer's startup bundle.
-const ExplorerColumnPreferencesDialog = lazy(() =>
-  import('./ExplorerColumnPreferencesDialog').then(
-    ({ ExplorerColumnPreferencesDialog }) => ({
-      default: ExplorerColumnPreferencesDialog,
-    }),
-  ),
+// Loaded when first opened: duplicating brings the field editors, and the
+// column dialog drag-and-drop, which the table does not need.
+const DuplicateRecordDialog = lazyComponent(
+  () => import('../records/components/DuplicateRecordDialog'),
+  'DuplicateRecordDialog',
+);
+const ExplorerColumnPreferencesDialog = lazyComponent(
+  () => import('./ExplorerColumnPreferencesDialog'),
+  'ExplorerColumnPreferencesDialog',
 );
 
 // Rows of one blueprint's table have similar heights. A table mounted again,
@@ -249,12 +251,21 @@ export const ExplorerResultsTable = ({
 
   // Field notes are asked for the loaded rows, in display order.
   const itemIds = items.map((item) => item.id);
-  useExplorerPaletteSurfaces({
-    blueprint: blueprint.blueprint,
-    contextId: publicationContextId,
-    enabled: showExplorerActions,
-    selectedItems: selection.selectedItems,
-  });
+  // No version: the selection may span revisions.
+  const selectionScope: RecordSearchScope = {
+    blueprint: blueprint.blueprint.code,
+    contextCode: publicationContextCode,
+    query: recordIdsQuery(selection.selectedItems.map((record) => record.id)),
+  };
+  const selectionSurface = showExplorerActions
+    ? explorerBulkActionSurface(
+        blueprint.blueprint,
+        publicationContextId,
+        selection.selectedItems,
+        selectionScope,
+      )
+    : undefined;
+  useExplorerSelectionPalette(selectionSurface);
   return (
     <ExplorerFieldNotesProvider
       blueprintCode={blueprint.blueprint.code}
@@ -289,34 +300,12 @@ export const ExplorerResultsTable = ({
                   )
               : undefined
           }
-          selectionExportScope={{
-            blueprint: blueprint.blueprint.code,
-            contextCode: publicationContextCode,
-            // No version: the selection may span revisions.
-            query: recordIdsQuery(
-              selection.selectedItems.map((record) => record.id),
-            ),
-          }}
           onOpenColumnPreferences={() => {
             setColumnPreferencesLoaded(true);
             setColumnPreferencesOpen(true);
           }}
-          extensionActions={
-            showExplorerActions && (
-              <ExplorerExtensionActions
-                blueprint={blueprint.blueprint}
-                contextId={publicationContextId}
-              />
-            )
-          }
           selectionExtensionActions={
-            showExplorerActions && (
-              <ExplorerBulkExtensionActions
-                blueprint={blueprint.blueprint}
-                contextId={publicationContextId}
-                selectedItems={selection.selectedItems}
-              />
-            )
+            <ExplorerBulkExtensionActions surface={selectionSurface} />
           }
         />
         <ExplorerSortContext value={sort}>
@@ -377,18 +366,20 @@ export const ExplorerResultsTable = ({
           />
         )}
         {duplicateRecordId && (
-          <DuplicateRecordDialog
-            blueprint={canCreateRecords ? blueprint.blueprint : undefined}
-            recordId={duplicateRecordId}
-            onClose={() => setDuplicateRecordId(null)}
-            onDuplicated={(copy) => {
-              setDuplicateRecordId(null);
-              void navigate({
-                params: { recordId: copy.id },
-                to: '/records/$recordId',
-              });
-            }}
-          />
+          <Suspense fallback={null}>
+            <DuplicateRecordDialog
+              blueprint={canCreateRecords ? blueprint.blueprint : undefined}
+              recordId={duplicateRecordId}
+              onClose={() => setDuplicateRecordId(null)}
+              onDuplicated={(copy) => {
+                setDuplicateRecordId(null);
+                void navigate({
+                  params: { recordId: copy.id },
+                  to: '/records/$recordId',
+                });
+              }}
+            />
+          </Suspense>
         )}
         {deleteRecordId && (
           <DeleteRecordDialog

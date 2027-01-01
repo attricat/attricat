@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  request,
-  requestBlob,
-  requestNoContent,
-  jsonRequest,
-} from '../../api/request';
+import { request, requestNoContent, jsonRequest } from '../../api/request';
 import type { DataQualityFilter } from '../rules/constants';
 import type {
   DefaultValuesRequest,
@@ -14,7 +9,6 @@ import type {
   SystemTagFacetRequest,
 } from './schemas';
 import {
-  CSV_SEPARATOR_PARAM,
   recordBatchOperations,
   RECORD_CHANGES_PAGE_SIZE,
   RECORD_SEARCH_PAGE_SIZE,
@@ -149,7 +143,7 @@ type SearchRecordsOptions = {
   outdated?: boolean;
 };
 
-const searchRecordsInit = (
+const searchRecordsPayload = (
   {
     blueprint,
     contextCode,
@@ -160,7 +154,6 @@ const searchRecordsInit = (
     query = '',
     relationshipFilters = [],
     relationshipTreeFacets = [],
-    signal,
     sort,
     version,
     exportStatus,
@@ -169,8 +162,8 @@ const searchRecordsInit = (
     outdated = false,
   }: SearchRecordsOptions,
   include: { include_blueprint?: boolean; include_previews?: boolean } = {},
-): RequestInit => {
-  const payload = searchRecordsRequestSchema.parse({
+) =>
+  searchRecordsRequestSchema.parse({
     blueprint: {
       code: blueprint,
       ...(version === undefined ? {} : { version }),
@@ -193,11 +186,14 @@ const searchRecordsInit = (
     ...include,
     page: { size: pageSize, cursor },
   });
-  return {
-    ...jsonRequest('POST', payload),
-    ...(signal === undefined ? {} : { signal }),
-  };
-};
+
+const searchRecordsInit = (
+  { signal, ...options }: SearchRecordsOptions,
+  include?: { include_blueprint?: boolean; include_previews?: boolean },
+): RequestInit => ({
+  ...jsonRequest('POST', searchRecordsPayload(options, include)),
+  ...(signal === undefined ? {} : { signal }),
+});
 
 export const searchRecords = (options: SearchRecordsOptions) =>
   request(
@@ -241,15 +237,10 @@ export type RecordSearchScope = Omit<
   'cursor' | 'includeTotal' | 'pageSize' | 'signal'
 >;
 
-/**
- * Every record the search finds, as the CSV file an import reads. The
- * server pages through the search itself.
- */
-export const exportRecordsCsv = (scope: RecordSearchScope, separator: string) =>
-  requestBlob(
-    `/api/records/export?${new URLSearchParams({ [CSV_SEPARATOR_PARAM]: separator })}`,
-    searchRecordsInit(scope),
-  );
+/** A search as the request body that runs all of it on the server. */
+export const searchRecordsRequest = (scope: RecordSearchScope) =>
+  searchRecordsPayload(scope);
+export type SearchRecordsRequest = ReturnType<typeof searchRecordsRequest>;
 
 /** One page of a relationship facet's root nodes or of one node's children. */
 export const getRelationshipTreeFacetChildren = (

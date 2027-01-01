@@ -5,7 +5,6 @@
 use serde_json::{Map, Value, json};
 
 const ZSTD: &str = "application/zstd";
-const CSV: &str = "text/csv";
 const MULTIPART: &str = "multipart/form-data";
 const SUCCESS_STATUS_CLASS: char = '2';
 
@@ -19,7 +18,6 @@ const RAW_BODIES: &[(&str, &str, &[&str])] = &[
     ),
     ("post", "/solution-packs/inspect", &[ZSTD]),
     ("post", "/solution-packs/plans", &[ZSTD, MULTIPART]),
-    ("post", "/record-imports", &[CSV]),
 ];
 
 /// Routes that read their body only to refuse one.

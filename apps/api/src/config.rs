@@ -315,6 +315,9 @@ pub struct MailConfig {
 pub struct ExtensionsConfig {
     pub official_registry: GitHubRepository,
     pub policy: ExtensionPolicy,
+    /// `INSTALL_DEFAULT_EXTENSIONS`: whether every workspace is given the
+    /// default extensions from the official registry.
+    pub install_defaults: bool,
     /// Development only: solution packs install locally built extensions
     /// from this directory. Requires `ATTRICAT_DEVTOOLS`.
     pub local_extensions_dir: Option<String>,
@@ -400,8 +403,6 @@ impl From<&str> for ConfigError {
 }
 
 impl Config {
-    /// Loads `.env` when present, then reads the process environment and the
-    /// secrets directory.
     /// Refuses to serve with development mail defaults outside development:
     /// invitations and password resets would otherwise fail, or carry links to
     /// localhost, only once someone needs them. A demo sends no mail.
@@ -419,6 +420,8 @@ impl Config {
         .into())
     }
 
+    /// Loads `.env` when present, then reads the process environment and the
+    /// secrets directory.
     pub fn load() -> Result<Self, ConfigError> {
         dotenvy::dotenv().ok();
         let vars = std::env::vars_os()
@@ -535,17 +538,17 @@ impl Config {
                     "PREVIEW_MAX_RELATIONSHIP_DEPTH",
                     DEFAULT_PREVIEW_RELATIONSHIP_DEPTH,
                 )?,
-                max_preview_relationship_items: source.parsed(
+                max_preview_relationship_items: source.positive(
                     "PREVIEW_MAX_RELATIONSHIP_ITEMS",
                     DEFAULT_PREVIEW_RELATIONSHIP_ITEMS,
                 )?,
                 max_record_page_size: source
-                    .parsed("RECORD_MAX_PAGE_SIZE", DEFAULT_RECORD_PAGE_SIZE)?,
-                max_incoming_relationship_page_size: source.parsed(
+                    .positive("RECORD_MAX_PAGE_SIZE", DEFAULT_RECORD_PAGE_SIZE)?,
+                max_incoming_relationship_page_size: source.positive(
                     "INCOMING_RELATIONSHIP_MAX_PAGE_SIZE",
                     DEFAULT_INCOMING_RELATIONSHIP_PAGE_SIZE,
                 )?,
-                max_relationship_facet_nodes: source.parsed(
+                max_relationship_facet_nodes: source.positive(
                     "RELATIONSHIP_FACET_MAX_NODES",
                     DEFAULT_RELATIONSHIP_FACET_NODES,
                 )?,
@@ -599,6 +602,7 @@ impl Config {
                     source.var("EXTENSIONS_MODE"),
                     source.var("EXTENSION_DENYLIST"),
                 )?,
+                install_defaults: source.boolean("INSTALL_DEFAULT_EXTENSIONS", true)?,
                 local_extensions_dir,
                 solution_pack_catalog_dir: source.owned("SOLUTION_PACK_CATALOG_DIR"),
                 local_packs_dir,
@@ -663,7 +667,6 @@ fn default_language(source: &Source) -> Result<Option<InterfaceLanguage>, Config
         .transpose()
 }
 
-/// Browser telemetry stays off unless an operator names a collector.
 fn log_format(source: &Source) -> Result<LogFormat, ConfigError> {
     source
         .var("ATTRICAT_LOG_FORMAT")
@@ -674,6 +677,7 @@ fn log_format(source: &Source) -> Result<LogFormat, ConfigError> {
         })
 }
 
+/// Browser telemetry stays off unless an operator names a collector.
 fn faro(source: &Source) -> Result<Option<FaroConfig>, ConfigError> {
     let Some(value) = source.var("ATTRICAT_FARO_URL") else {
         if source.var("ATTRICAT_FARO_ENVIRONMENT").is_some() {

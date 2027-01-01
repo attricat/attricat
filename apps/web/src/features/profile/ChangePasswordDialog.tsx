@@ -86,6 +86,18 @@ export const ChangePasswordDialog = ({
       {passwordFields.map(({ name, inputName, labelKey, autoComplete }) => (
         <form.Field
           key={name}
+          listeners={
+            name === 'newPassword'
+              ? {
+                  // A mismatch shown on the confirmation may be gone now.
+                  onChange: ({ fieldApi }) =>
+                    void fieldApi.form.validateField(
+                      'confirmPassword',
+                      'change',
+                    ),
+                }
+              : undefined
+          }
           name={name}
           validators={
             name === 'confirmPassword'

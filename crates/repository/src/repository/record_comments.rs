@@ -61,30 +61,32 @@ impl AttricatRepository {
         record: Uuid,
         before: Option<(DateTime<Utc>, Uuid)>,
     ) -> Result<Vec<RecordComment>, RepositoryError> {
-        let mut transaction = self.pool.begin().await?;
-        self.lock_record(&mut transaction, record).await?;
+        self.ensure_record_exists(record).await?;
         let (time, id) = before.map_or((None, None), |(time, id)| (Some(time), Some(id)));
-        let rows = sqlx::query_as(
+        Ok(sqlx::query_as(
             "SELECT c.id,c.author_user_id,u.display_name AS author_display_name,u.email AS author_email,u.kind AS author_kind,c.body,c.revision,c.created_at,c.updated_at FROM record_comments c JOIN users u ON u.id=c.author_user_id WHERE c.workspace_id=$1 AND c.record_id=$2 AND ($3::timestamptz IS NULL OR (c.created_at,c.id)<($3,$4::uuid)) ORDER BY c.created_at DESC,c.id DESC LIMIT $5",
         )
         .bind(self.workspace_id()).bind(record).bind(time).bind(id)
-        .bind(COMMENT_PAGE_SIZE + 1).fetch_all(&mut *transaction).await?;
-        transaction.commit().await?;
-        Ok(rows)
+        .bind(COMMENT_PAGE_SIZE + 1).fetch_all(&self.pool).await?)
     }
 
     pub async fn count_record_comments(&self, record: Uuid) -> Result<i64, RepositoryError> {
-        let mut transaction = self.pool.begin().await?;
-        self.lock_record(&mut transaction, record).await?;
-        let count = sqlx::query_scalar(
+        self.ensure_record_exists(record).await?;
+        Ok(sqlx::query_scalar(
             "SELECT count(*) FROM record_comments WHERE workspace_id=$1 AND record_id=$2",
         )
         .bind(self.workspace_id())
         .bind(record)
-        .fetch_one(&mut *transaction)
-        .await?;
-        transaction.commit().await?;
-        Ok(count)
+        .fetch_one(&self.pool)
+        .await?)
+    }
+
+    async fn ensure_record_exists(&self, record: Uuid) -> Result<(), RepositoryError> {
+        if self.record_exists(record).await? {
+            Ok(())
+        } else {
+            Err(RepositoryError::NotFound("record"))
+        }
     }
 
     pub async fn create_record_comment(

@@ -1,5 +1,6 @@
 use crate::support;
 
+use api::repository::MAX_BULK_PUBLISH_RECORDS;
 use reqwest::header::{HeaderMap, HeaderValue};
 use support::*;
 
@@ -649,5 +650,72 @@ async fn publication_lookup_reports_only_live_records_the_caller_may_read(pool: 
         .unwrap();
     assert_eq!(scoped["items"].as_array().unwrap().len(), 1, "{scoped}");
     assert_eq!(scoped["items"][0]["record_id"], json!(published));
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn bulk_publishing_refuses_more_records_than_its_limit(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let context = client
+        .post(format!("{base_url}/contexts"))
+        .json(&json!({ "code": "publication-bulk", "data": {} }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap();
+    client
+        .put(format!(
+            "{base_url}/publication-channels/{}",
+            context["id"].as_str().unwrap()
+        ))
+        .json(&json!({ "enabled": true }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    let blueprint = create_blueprint(&client, &base_url, PUBLICATION_BLUEPRINT).await;
+    let record = create_record(&client, &base_url, &blueprint).await;
+    let extra = copy_record(&pool, &record, MAX_BULK_PUBLISH_RECORDS).await;
+    let publish = || {
+        client
+            .post(format!(
+                "{base_url}/blueprints/{}/versions/{}/record-publications/publish-all",
+                blueprint["blueprint"]["id"].as_str().unwrap(),
+                blueprint["blueprint"]["version"]
+            ))
+            .send()
+    };
+
+    let refused = publish().await.unwrap();
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let error: Value = refused.json().await.unwrap();
+    assert_eq!(error["error"]["code"], "bulk_publish_too_large");
+    assert_eq!(error["error"]["details"]["max"], MAX_BULK_PUBLISH_RECORDS);
+    let published: i64 = sqlx::query_scalar("SELECT count(*) FROM record_channel_publications")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(published, 0);
+
+    sqlx::query("DELETE FROM records WHERE id = $1")
+        .bind(extra)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let summary: Value = publish()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(summary["record_count"], MAX_BULK_PUBLISH_RECORDS);
     server.abort();
 }

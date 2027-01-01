@@ -107,7 +107,7 @@ unique_keys:
     );
 
     await user.click(screen.getByRole('button', { name: 'Details of VIN' }));
-    await user.click(screen.getByRole('button', { name: 'Make' }));
+    await user.click(await screen.findByRole('button', { name: 'Make' }));
 
     await waitFor(() =>
       expect(document.activeElement).toBe(

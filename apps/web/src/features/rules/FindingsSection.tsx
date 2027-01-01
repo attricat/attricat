@@ -69,6 +69,8 @@ export const FindingsSection = ({
     acknowledgeMatching: () => Promise<boolean>;
     isPending: boolean;
     error: Error | null;
+    /** Forgets the last failure. */
+    reset: () => void;
   };
   acknowledging: boolean;
   canManage: boolean;
@@ -200,7 +202,11 @@ export const FindingsSection = ({
               {openMatching !== undefined && openMatching > 0 && (
                 <Button
                   disabled={bulk.isPending}
-                  onClick={() => setConfirmAll(true)}
+                  onClick={() => {
+                    // The dialog shows its own failure, not an earlier one.
+                    bulk.reset();
+                    setConfirmAll(true);
+                  }}
                   size="small"
                   startIcon={<CheckCheckIcon />}
                 >

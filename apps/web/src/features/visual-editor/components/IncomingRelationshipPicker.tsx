@@ -69,6 +69,7 @@ export const IncomingRelationshipPicker = ({
     <Stack direction={vertical ? 'column' : { sm: 'row' }} spacing={2}>
       <Autocomplete
         disabled={disabled}
+        getOptionKey={(option) => option.code}
         getOptionLabel={(option) => option.name}
         isOptionEqualToValue={(option, value) => option.code === value.code}
         onChange={(_, value) => {

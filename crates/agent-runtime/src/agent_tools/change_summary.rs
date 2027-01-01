@@ -123,10 +123,10 @@ pub fn change_summary_named(
         }
         "mark_notifications_read" => {
             let count = notification_ids(arguments)?.len();
-            let state = if arguments.get("read").and_then(Value::as_bool) == Some(false) {
-                "unread"
-            } else {
+            let state = if marks_read(arguments)? {
                 "read"
+            } else {
+                "unread"
             };
             Ok(format!(
                 "Mark {count} notification{} in your inbox as {state}.",

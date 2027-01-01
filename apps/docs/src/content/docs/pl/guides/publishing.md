@@ -38,6 +38,8 @@ acli record publication publish-all <record-id>
 acli blueprint publish-records-all <blueprint-id> <version>
 ```
 
+Ostatnie polecenie publikuje naraz wszystkie rekordy rewizji schematu, najwyżej 20 000. Gdy rewizja ma ich więcej, żądanie zwraca `422 bulk_publish_too_large` i nic nie zostaje opublikowane; opublikuj jej rekordy pojedynczo.
+
 ## Wymagaj kontroli przed publikacją
 
 Kanał może odrzucać rekordy, które nie są gotowe, na przykład portal dostawców, do którego nigdy nie może trafić produkt bez SKU lub z wygasłym certyfikatem. W **Zarządzanie → Eksporty** ustaw **Kontrole publikacji** kanału: **Wymagane reguły** i **Wymagaj poprawnego rekordu**. Przez API:

@@ -56,6 +56,7 @@ const action = (id: string, title: string): ExtensionContribution => ({
   when: null,
   confirm: null,
   accepts: [],
+  operation_scope: null,
   icon: 'file',
   translations: {},
   cell: null,

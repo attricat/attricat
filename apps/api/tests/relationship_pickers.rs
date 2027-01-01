@@ -547,3 +547,77 @@ async fn publishing_a_target_warns_about_picker_filters_it_no_longer_fits(pool: 
     );
     server.abort();
 }
+
+/// A task whose picker offers only open tasks; `{open}` is its open flag.
+fn task_definition(parent_filter: &str, open: &str) -> String {
+    format!(
+        r#"
+format_version: 1
+code: lp_task
+name: Task
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [name]
+attributes:
+  - code: name
+    value_type: string
+  - code: parent
+    value_type: relationship
+    target_blueprint: lp_task
+    cardinality: one
+{parent_filter}{open}"#
+    )
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_picker_filter_on_its_own_blueprint_is_checked_against_the_new_revision(pool: PgPool) {
+    let (base_url, server) = start_server(pool).await;
+    let client = authenticated_client();
+    let filter = "    picker_filter:\n      - {field: open, operator: eq, value: true}\n";
+    let open = "  - code: open\n    value_type: boolean\n";
+    let task = create_blueprint(&client, &base_url, &task_definition("", "")).await;
+    let id = task["blueprint"]["id"].as_str().unwrap();
+    let publish_as = async |definition: String, expected: StatusCode| -> Value {
+        let draft = expect_status(
+            client
+                .post(format!("{base_url}/blueprints/{id}/versions"))
+                .json(&json!({ "definition": definition }))
+                .send()
+                .await
+                .unwrap(),
+            StatusCode::CREATED,
+        )
+        .await;
+        expect_status(
+            client
+                .post(format!(
+                    "{base_url}/blueprints/{id}/versions/{}/publish",
+                    draft["blueprint"]["version"]
+                ))
+                .send()
+                .await
+                .unwrap(),
+            expected,
+        )
+        .await
+    };
+
+    // The filter and the attribute it names arrive in the same revision.
+    publish_as(task_definition(filter, open), StatusCode::OK).await;
+    // The filter cannot outlive the attribute.
+    let refused = publish_as(
+        task_definition(filter, ""),
+        StatusCode::UNPROCESSABLE_ENTITY,
+    )
+    .await;
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("'open' is not an attribute of 'lp_task'"),
+        "{refused}"
+    );
+    server.abort();
+}

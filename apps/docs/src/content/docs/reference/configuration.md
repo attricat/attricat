@@ -138,7 +138,7 @@ The API runs a task worker for agent runs, rule runs, workflow runs, extension e
 | `TASK_WORKER_ID` | Random per process | Stable name for this process's task worker, 1 to 128 bytes. |
 | `TASK_WORKER_CONCURRENCY` | `8` | Tasks this process runs at the same time. |
 | `TASK_WORKER_POLL_MILLIS` | `250` | Idle delay between polls for new tasks. |
-| `TASK_WORKER_SHUTDOWN_GRACE_SECONDS` | `30` | On shutdown, how long running tasks may finish. Unfinished tasks are picked up again after their lease expires. |
+| `TASK_WORKER_SHUTDOWN_GRACE_SECONDS` | `30` | On shutdown, how long running tasks may finish. Unfinished tasks return to the queue, and the restart does not count as a failed attempt. |
 | `EVENT_DISPATCHER_LEASE_SECONDS` | `30` | How long one delivery attempt holds its lease. A shorter lease increases the chance of duplicate delivery. |
 | `EVENT_DISPATCHER_RETRY_INITIAL_SECONDS` | `1` | First retry delay after a failed delivery. Delays double on each failure. |
 | `EVENT_DISPATCHER_RETRY_MAX_SECONDS` | `60` | Upper bound for the retry delay. |
@@ -175,7 +175,7 @@ Every minute the API deletes old operational data in small batches: finished bac
 | `AUDIT_EVENT_RETENTION_DAYS` | Unset | Audit log entries. Unset keeps the audit log forever. |
 | `READ_NOTIFICATION_RETENTION_DAYS` | Unset | Read notifications. Unread notifications are never deleted. Unset keeps them forever. |
 
-Ended sign-in and password-reset rate-limit windows are also deleted; they need no setting. The same goes for extension state: rejected and failed extension deliveries after 30 days, public file links a day after they expire, unfinished browser authorizations of extension connections once they expire, export retry requests after 7 days, and webhook payloads extensions kept after 7 days. Agent conversations, record status history and approvals, migration history and connector definitions are never deleted by cleanup.
+Ended sign-in and password-reset rate-limit windows are also deleted; they need no setting. The same goes for extension state: rejected and failed extension deliveries after 30 days, public file links a day after they expire, unfinished browser authorizations of extension connections once they expire, export retry requests after 7 days, and webhook payloads extensions kept after 7 days. Agent conversations, record status history and approvals, migration history, connector definitions and [translations](/builders/translations/) are never deleted by cleanup.
 
 Day counts must be positive integers. An invalid value stops startup.
 
@@ -185,7 +185,7 @@ Attricat stores uploaded files, generated image variants, extension artifacts, a
 
 | Variable | Description |
 | --- | --- |
-| `S3_ENDPOINT` | Absolute HTTP(S) URL of the S3-compatible service. |
+| `S3_ENDPOINT` | Absolute HTTP(S) URL of the S3-compatible service. An HTTPS certificate must come from a public certificate authority; a private one is not supported. |
 | `S3_REGION` | Signing region. |
 | `S3_BUCKET` | Existing bucket name. Attricat does not create it in production. |
 | `S3_ACCESS_KEY_ID` | Access key ID. Its secret key is the `s3_secret_access_key` secret. |
@@ -274,6 +274,7 @@ With the Responses API, Attricat asks the provider not to store anything. With `
 | Variable | Default | Description |
 | --- | --- | --- |
 | `EXTENSION_OFFICIAL_REGISTRY` | `attricat/attricat-extensions` | GitHub `owner/repository` used as every workspace's built-in extension registry. |
+| `INSTALL_DEFAULT_EXTENSIONS` | `true` | Whether every workspace gets Attricat's own default extensions, such as CSV import and export, from the official registry. `false` installs none and leaves installed ones as they are. |
 | `EXTENSIONS_MODE` | `enabled` | Emergency switch. Set `disabled` to stop all extension execution, artifact delivery, commands, storage, host calls, and event delivery across the deployment. Installations and grants are left unchanged. Any other value stops startup. A change takes effect when the API restarts. |
 | `EXTENSION_DENYLIST` | Empty | Comma-separated list of extension IDs (`acme.inventory`) or exact releases (`acme.inventory@<release-uuid>`) to block. Read at startup and checked on every runtime call. |
 | `EXTENSION_PUBLIC_FILE_BASE_URL` | On `ATTRICAT_WEB_URL` | Externally reachable base URL of the public file links extensions issue, ending in `/api/public/extension-files/`, for example `https://attricat.example.com/api/public/extension-files/`. Marketplaces fetch listing images from it. It must be an HTTP(S) URL ending in `/`. Unset, extensions cannot issue file links. |

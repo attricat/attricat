@@ -67,7 +67,12 @@ impl AttricatRepository {
         let Some(batch_number) = batch_number else {
             return Err(invalid("operation is not active"));
         };
-        if batch_key != format!("{run}:{batch_number}") {
+        let current = format!("{run}:{batch_number}");
+        // A further chunk of the batch adds its number, which the runtime checks.
+        if batch_key
+            .strip_prefix(&current)
+            .is_none_or(|chunk| !chunk.is_empty() && !chunk.starts_with('/'))
+        {
             return Err(invalid(
                 "output batch key does not match the current checkpoint",
             ));

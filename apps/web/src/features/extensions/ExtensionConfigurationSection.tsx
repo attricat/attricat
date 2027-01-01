@@ -10,7 +10,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react';
+import { Suspense, useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   configurationEditorModes,
@@ -29,12 +29,12 @@ import { extensionConfigurationEditorOptions } from './queryOptions';
 import { errorMessage } from '../../api/errors';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { jsonEditorMinHeight } from '../../components/jsonEditorSize';
+import { lazyComponent } from '../../components/lazyComponent';
 
 // Monaco loads in its own chunk, only where configuration is shown.
-const JsonEditor = lazy(() =>
-  import('../../components/JsonEditor').then(({ JsonEditor }) => ({
-    default: JsonEditor,
-  })),
+const JsonEditor = lazyComponent(
+  () => import('../../components/JsonEditor'),
+  'JsonEditor',
 );
 
 const configurationIndentation = 2;

@@ -251,6 +251,7 @@ impl AttricatRepository {
                     continue;
                 }
                 let rendering = manifest.rendering_mode(&contribution);
+                let operation_scope = manifest.invoked_operation_scope(&contribution);
                 let native = rendering == Some(RenderingMode::Native);
                 // A development build replaces only the native Worker.
                 let dev_revision = dev_revision.clone().filter(|_| native);
@@ -289,6 +290,8 @@ impl AttricatRepository {
                     when: contribution.when,
                     confirm: contribution.confirm,
                     accepts: contribution.accepts,
+                    placement: contribution.placement,
+                    operation_scope,
                     icon: contribution.icon,
                     translations: contribution.translations,
                     cell: contribution.cell,
@@ -369,9 +372,10 @@ impl AttricatRepository {
                 return true;
             };
             if let Some(view) = outlet.blueprint_view() {
-                return placements
-                    .as_ref()
-                    .is_none_or(|placements| placements.position(contribution, view).is_some());
+                return contribution.placement == Some(ContributionPlacement::EveryBlueprint)
+                    || placements.as_ref().is_none_or(|placements| {
+                        placements.position(contribution, view).is_some()
+                    });
             }
             let hidden = outlet_layout(outlet)
                 .and_then(|item| item.get("hidden"))
@@ -579,6 +583,8 @@ impl AttricatRepository {
             when: None,
             confirm: None,
             accepts: Vec::new(),
+            placement: None,
+            operation_scope: None,
             icon: None,
             translations: contribution.translations,
             cell: None,

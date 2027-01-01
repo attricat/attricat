@@ -21,7 +21,20 @@ export default defineConfig(({ mode }) => {
           // Keep the modules the entry loads at start-up in the entry chunk, as
           // Rollup did; Rolldown otherwise splits them into many small chunks
           // that the first page load fetches one by one.
-          codeSplitting: { groups: [{ name: 'index', tags: ['$initial'] }] },
+          codeSplitting: {
+            groups: [
+              { name: 'index', priority: 1, tags: ['$initial'] },
+              // Every icon outside the entry is a few hundred bytes that would
+              // otherwise be a chunk, and a request, of its own.
+              { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/ },
+              // Text fields and selects come as many small modules that every
+              // page with a form loads together.
+              {
+                name: 'form-controls',
+                test: /@mui[\\/]material[\\/](FilledInput|FormControl|FormHelperText|FormLabel|Input|InputBase|InputLabel|NativeSelect|OutlinedInput|Select|TextField)[\\/]/,
+              },
+            ],
+          },
         },
       },
     },
@@ -44,6 +57,9 @@ export default defineConfig(({ mode }) => {
       mockReset: true,
       restoreMocks: true,
       setupFiles: ['./src/test/setup.ts'],
+      // Whole-page tests take seconds of CPU; the default 5 s fails them when
+      // the machine is busy with other work.
+      testTimeout: 30_000,
     },
   };
 });

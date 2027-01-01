@@ -50,7 +50,10 @@ export const ChannelChecksEditor = ({
         disabled={disabled}
         freeSolo
         multiple
-        onChange={(_, values) => {
+        onChange={(event, values, reason) => {
+          // Opening the list highlights a rule already required, and leaving
+          // the field chooses the highlighted one, which would remove it.
+          if (reason === 'removeOption' && event.type === 'blur') return;
           const codes = requiredRuleCodesFromInput(values);
           const exceeded = codes.length > MAX_REQUIRED_RULE_CODES;
           setOverLimit(exceeded);

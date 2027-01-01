@@ -229,4 +229,26 @@ describe('WorkspaceSignInSection', () => {
     await waitFor(() => expect(input(/Issuer URL/).value).toBe(''));
     expect(deleteIdentityProvider).toHaveBeenCalledTimes(1);
   });
+
+  it('drops a failed removal once its dialog is closed', async () => {
+    vi.mocked(deleteIdentityProvider).mockRejectedValue(
+      new Error('The provider was not removed.'),
+    );
+    const user = userEvent.setup();
+    renderSection();
+    const openDialog = async () => {
+      await user.click(
+        await screen.findByRole('button', { name: 'Remove provider' }),
+      );
+      return within(screen.getByRole('dialog'));
+    };
+
+    const failed = await openDialog();
+    await user.click(failed.getByRole('button', { name: 'Remove provider' }));
+    expect(await failed.findByRole('alert')).toBeTruthy();
+    await user.click(failed.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    expect((await openDialog()).queryByRole('alert')).toBeNull();
+  });
 });

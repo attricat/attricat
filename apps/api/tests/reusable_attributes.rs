@@ -597,6 +597,44 @@ async fn validates_definitions_without_storing_them(pool: PgPool) {
     server.abort();
 }
 
+/// A stored cardinality nobody can read would fail every later listing.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn an_unknown_cardinality_is_refused_and_leaves_the_list_readable(pool: PgPool) {
+    let (base_url, server) = start_server(pool).await;
+    let client = authenticated_client();
+    for key in ["cardinality", "target_cardinality"] {
+        let refused = client
+            .post(format!("{base_url}/reusable-attributes"))
+            .json(&json!({ "definition": format!(
+                "code: supplier\nname: Supplier\nvalue_type: relationship\n{key}: several\n"
+            ) }))
+            .send()
+            .await
+            .unwrap();
+        let status = refused.status();
+        let refused: Value = refused.json().await.unwrap();
+        let listed = client
+            .get(format!(
+                "{base_url}/reusable-attributes?include_drafts=true"
+            ))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            (status, listed.status()),
+            (StatusCode::UNPROCESSABLE_ENTITY, StatusCode::OK),
+            "{key}: {refused}"
+        );
+        assert_eq!(
+            refused["error"]["message"],
+            format!(
+                "invalid reusable attribute definition: attribute 'supplier' has invalid {key} 'several'"
+            )
+        );
+    }
+    server.abort();
+}
+
 /// The web editors offer these as starting points, so each must save as is.
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn editor_templates_pass_validation(pool: PgPool) {

@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, type ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sessionOptions } from '../auth/queryOptions';
 import { blueprintCatalogueOptions } from '../blueprints/queryOptions';
 import { LoadingState } from '../../components/LoadingState';
+import { lazyComponent } from '../../components/lazyComponent';
 
 // Most sessions never render onboarding, so keep it out of the startup bundle.
-const WorkspaceOnboardingPage = lazy(() =>
-  import('./WorkspaceOnboardingPage').then((module) => ({
-    default: module.WorkspaceOnboardingPage,
-  })),
+const WorkspaceOnboardingPage = lazyComponent(
+  () => import('./WorkspaceOnboardingPage'),
+  'WorkspaceOnboardingPage',
 );
 
 // Shows workspace onboarding instead of `children` until the first blueprint,

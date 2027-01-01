@@ -20,6 +20,7 @@ use crate::model::{
 };
 use attricat_domain::states::DataQualityFilter;
 pub use attricat_validation::saved_search::MAX_SYSTEM_TAG_FILTERS;
+use attricat_validation::saved_search::{FIELD_PATH_SEPARATOR, is_system_sort_field};
 
 /// Totals and hidden-outdated counts stop at this many records.
 pub const SEARCH_TOTAL_COUNT_CAP: i64 = 500;
@@ -176,7 +177,10 @@ impl AttricatRepository {
             [version] => Some(*version),
             _ => selected,
         };
-        let sort_uses_relationship = request.sort.is_some_and(|sort| sort.field.contains('.'));
+        // A system tag may contain the separator too, as `attricat.sample` does.
+        let sort_uses_relationship = request.sort.is_some_and(|sort| {
+            !is_system_sort_field(&sort.field) && sort.field.contains(FIELD_PATH_SEPARATOR)
+        });
         if selected.is_none() && sort_uses_relationship && matching_versions.len() > 1 {
             return Err(SearchScopeError::RelationshipSortRequiresSingleVersion);
         }

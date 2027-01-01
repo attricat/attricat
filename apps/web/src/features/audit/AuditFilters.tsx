@@ -127,6 +127,9 @@ export const AuditFilters = ({
       <Autocomplete
         filterOptions={filterActors}
         freeSolo
+        getOptionKey={(option) =>
+          typeof option === 'string' ? option : option.id
+        }
         getOptionLabel={(option) =>
           typeof option === 'string' ? option : userLabel(option)
         }

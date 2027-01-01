@@ -10,14 +10,10 @@ import { capabilities } from '../auth/capabilities';
 import { ActionMenuCloseContext } from '../extensions/actions';
 import { ActionMenuItem } from '../../components/ActionMenuItem';
 import { useActionMenuAnchor } from '../extensions/useActionMenuAnchor';
-import { ExportRecordsMenuItem } from '../record-imports/ExportRecordsMenuItem';
-import type { RecordSearchScope } from '../records/api';
 
 type Props = {
   /** Extension actions for the selection, rendered as menu items. */
   extensionActions?: ReactNode;
-  /** A search for exactly the selected records, to save them as CSV. */
-  exportScope?: RecordSearchScope;
   /** Deletes the selection; left out when the person may not delete. */
   onDelete?: () => void;
   onSaveAsSearch: () => void;
@@ -27,7 +23,6 @@ type Props = {
 
 export const ExplorerSelectionActionsMenu = ({
   extensionActions,
-  exportScope,
   onDelete,
   onSaveAsSearch,
   onSendToAgent,
@@ -79,9 +74,6 @@ export const ExplorerSelectionActionsMenu = ({
       >
         {t('explorer.saveSelectionAsSearch')}
       </ActionMenuItem>
-      {exportScope && (
-        <ExportRecordsMenuItem onDone={close} scope={exportScope} selection />
-      )}
       <ActionMenuCloseContext value={close}>
         {extensionActions}
       </ActionMenuCloseContext>

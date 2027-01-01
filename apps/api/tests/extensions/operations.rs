@@ -462,6 +462,25 @@ async fn operation_schedules_are_workspace_scoped_and_occurrences_deduplicated(p
         .update_extension_operation_schedule(schedule.id, true, 60)
         .await
         .unwrap();
+    // A shorter interval applies to the run being waited for, and neither a
+    // longer one nor the same one postpones it.
+    let update = async |interval_seconds| {
+        repository
+            .update_extension_operation_schedule(schedule.id, true, interval_seconds)
+            .await
+            .unwrap()
+            .unwrap()
+            .next_at
+    };
+    let next_at = update(60).await;
+    assert_eq!(update(30 * 24 * 60 * 60).await, next_at);
+    sqlx::query("UPDATE extension_operation_schedules SET next_at=clock_timestamp()+interval '30 days' WHERE id=$1")
+        .bind(schedule.id).execute(&pool).await.unwrap();
+    let shortened = update(60).await;
+    assert!(
+        shortened <= chrono::Utc::now() + chrono::Duration::minutes(2),
+        "still due at {shortened}"
+    );
     repository.disable_extension("acme.schedule").await.unwrap();
     sqlx::query("UPDATE extension_operation_schedules SET next_at=clock_timestamp()-interval '1 second' WHERE id=$1")
         .bind(schedule.id).execute(&pool).await.unwrap();
@@ -477,6 +496,9 @@ async fn operation_schedules_are_workspace_scoped_and_occurrences_deduplicated(p
             .unwrap();
     assert_eq!(paused.as_deref(), Some("release_or_source_unavailable"));
 }
+
+/// One row more than the packaged connector imports in a batch.
+const CONNECTOR_IMPORT_ROWS: i64 = 41;
 
 /// Packaged component integration, enabled by pointing at the sibling archive.
 /// This exercises the actual WIT linker, snapshot page, staging, worker and S3
@@ -518,12 +540,7 @@ async fn packaged_csv_connector_exports_through_the_real_host(pool: sqlx::PgPool
         .install("test", &archive)
         .await
         .unwrap();
-    for capability in [
-        "attricat.read",
-        "attricat.write",
-        "artifacts.read",
-        "artifacts.write",
-    ] {
+    for &capability in attricat_repository::default_extensions::CSV_EXTENSION.permissions {
         repository
             .grant_extension("attricat-connector-csv", "capability", capability)
             .await
@@ -564,7 +581,12 @@ async fn packaged_csv_connector_exports_through_the_real_host(pool: sqlx::PgPool
         .unwrap();
     let runtime = ExtensionRuntime::new(store.clone(), ExtensionRuntimeConfig::default()).unwrap();
     ExtensionOperationTaskHandler::new(repository.clone(), runtime)
-        .handle(task)
+        .handle(task.clone())
+        .await
+        .unwrap();
+    // As the worker does; retention keeps a run whose task is unfinished.
+    repository
+        .complete_task(task.id, &task.lease_owner, task.lease_token)
         .await
         .unwrap();
     let status: String =
@@ -597,8 +619,8 @@ async fn packaged_csv_connector_exports_through_the_real_host(pool: sqlx::PgPool
         .json()
         .await
         .unwrap();
-    assert_eq!(outputs[0]["id"], artifact_id.to_string());
-    assert!(outputs[0].get("object_key").is_none());
+    assert_eq!(outputs["items"][0]["id"], artifact_id.to_string());
+    assert!(outputs["items"][0].get("object_key").is_none());
     server.abort();
 
     // A real packaged import spans two worker leases, reopens the durable
@@ -607,7 +629,7 @@ async fn packaged_csv_connector_exports_through_the_real_host(pool: sqlx::PgPool
     use sha2::{Digest, Sha256};
     let csv = format!(
         "ID,Title\n{}",
-        (1..=17)
+        (1..=CONNECTOR_IMPORT_ROWS)
             .map(|n| format!("SKU-{n},Name {n}\n"))
             .collect::<String>()
     );
@@ -684,7 +706,7 @@ async fn packaged_csv_connector_exports_through_the_real_host(pool: sqlx::PgPool
     assert_eq!(batches, 2);
     let created: i64 = sqlx::query_scalar("SELECT count(*) FROM records WHERE workspace_id=$1 AND blueprint_id=$2 AND deleted_at IS NULL")
         .bind(Uuid::from_u128(0x00000000000040008000000000000002)).bind(blueprint.blueprint.id).fetch_one(&pool).await.unwrap();
-    assert_eq!(created, 17);
+    assert_eq!(created, CONNECTOR_IMPORT_ROWS);
     let second_profile = json!({"version":1,"blueprint_id":blueprint.blueprint.id.to_string(),"blueprint_version":blueprint.blueprint.version,"context_id":context.id.to_string(),"columns":[{"header":"ID","attribute":"external_id","kind":"string"}]});
     let paged_export = repository
         .start_extension_operation(StartExtensionOperation {
@@ -700,7 +722,8 @@ async fn packaged_csv_connector_exports_through_the_real_host(pool: sqlx::PgPool
         })
         .await
         .unwrap();
-    for batch in 0..2 {
+    let last_sku = format!("SKU-{CONNECTOR_IMPORT_ROWS}");
+    for batch in 0.. {
         let task = repository
             .claim_task_for_kinds(
                 "csv-export-restart",
@@ -717,8 +740,10 @@ async fn packaged_csv_connector_exports_through_the_real_host(pool: sqlx::PgPool
             .handle(task.clone())
             .await
             .unwrap();
+        if matches!(result, TaskOutcome::Complete) {
+            break;
+        }
         if batch == 0 {
-            assert!(matches!(result, TaskOutcome::Reschedule { .. }));
             // The next page must read values as of the first page's cursor,
             // even if a Attricat write lands between worker leases.
             let key_attribute = blueprint
@@ -732,7 +757,7 @@ async fn packaged_csv_connector_exports_through_the_real_host(pool: sqlx::PgPool
                     blueprint.blueprint.id,
                     blueprint.blueprint.version,
                     key_attribute,
-                    "SKU-17",
+                    &last_sku,
                 )
                 .await
                 .unwrap()
@@ -746,24 +771,24 @@ async fn packaged_csv_connector_exports_through_the_real_host(pool: sqlx::PgPool
                             attribute_id: None,
                             attribute_code: Some("external_id".into()),
                             context_id: Some(context.id),
-                            value: json!("SKU-17-CHANGED"),
+                            value: json!(format!("{last_sku}-CHANGED")),
                         }],
                     },
                 )
                 .await
                 .unwrap();
-            repository
-                .reschedule_task_at(
-                    task.id,
-                    &task.lease_owner,
-                    task.lease_token,
-                    // The database clock may trail the host's; back-date so the
-                    // immediate reclaim below sees the task as available.
-                    chrono::Utc::now() - chrono::Duration::seconds(1),
-                )
-                .await
-                .unwrap();
         }
+        repository
+            .reschedule_task_at(
+                task.id,
+                &task.lease_owner,
+                task.lease_token,
+                // The database clock may trail the host's; back-date so the
+                // immediate reclaim below sees the task as available.
+                chrono::Utc::now() - chrono::Duration::seconds(1),
+            )
+            .await
+            .unwrap();
     }
     let (status, batches): (String, i32) =
         sqlx::query_as("SELECT status,batch_number FROM extension_operation_runs WHERE id=$1")
@@ -772,14 +797,14 @@ async fn packaged_csv_connector_exports_through_the_real_host(pool: sqlx::PgPool
             .await
             .unwrap();
     assert_eq!(status, "completed");
-    assert_eq!(batches, 2);
+    assert!(batches >= 2, "{batches} batches");
     let paged_key: String = sqlx::query_scalar("SELECT object_key FROM extension_operation_artifacts WHERE operation_run_id=$1 AND state='completed' AND direction='output'")
         .bind(paged_export).fetch_one(&pool).await.unwrap();
     let csv = String::from_utf8(store.get(&paged_key).await.unwrap().bytes.to_vec()).unwrap();
-    assert_eq!(csv.lines().count(), 18);
+    assert_eq!(csv.lines().count() as i64, 1 + CONNECTOR_IMPORT_ROWS);
     assert!(csv.starts_with("ID\n"));
-    assert!(csv.lines().any(|line| line == "SKU-17"));
-    assert!(!csv.contains("SKU-17-CHANGED"));
+    assert!(csv.lines().any(|line| line == last_sku));
+    assert!(!csv.contains("-CHANGED"));
     sqlx::query("UPDATE extension_operation_runs SET completed_at=clock_timestamp()-interval '31 days' WHERE id=$1")
         .bind(run).execute(&pool).await.unwrap();
     repository
@@ -919,4 +944,68 @@ async fn an_exhausted_operation_task_dead_letters_a_run_left_leased(pool: sqlx::
         (run_status.as_str(), task_status.as_str()),
         ("dead_letter", "dead_letter")
     );
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn starting_during_an_upgrade_reports_the_changed_release(pool: sqlx::PgPool) {
+    use api::repository::StartExtensionOperation;
+
+    const EXTENSION: &str = "acme.operations";
+    let repository =
+        AttricatRepository::system(pool.clone()).for_workspace(bootstrap_workspace_id());
+    ExtensionInstaller::new(repository.clone(), Arc::new(FakeObjectStore::available()))
+        .install("test", &operation_release_archive(EXTENSION))
+        .await
+        .unwrap();
+    repository.enable_extension(EXTENSION).await.unwrap();
+    let release = repository
+        .installed_extension(EXTENSION)
+        .await
+        .unwrap()
+        .installed_release_id;
+
+    // An upgrade that holds the installation while the operation starts.
+    let mut upgrade = pool.begin().await.unwrap();
+    let next: Uuid = sqlx::query_scalar(
+        "INSERT INTO installed_extension_releases SELECT (jsonb_populate_record(r, jsonb_build_object('id', gen_random_uuid(), 'version', '9.9.9'))).* FROM installed_extension_releases r WHERE r.id = $1 RETURNING id",
+    )
+    .bind(release)
+    .fetch_one(&mut *upgrade)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE extension_installations SET installed_release_id = $2 WHERE installed_release_id = $1")
+        .bind(release)
+        .bind(next)
+        .execute(&mut *upgrade)
+        .await
+        .unwrap();
+    let starter = repository.clone();
+    let start = tokio::spawn(async move {
+        starter
+            .start_extension_operation(StartExtensionOperation {
+                extension_id: EXTENSION.into(),
+                expected_release_id: release,
+                operation_id: "import".into(),
+                input: json!({}),
+                source_reference: json!({}),
+                destination_reference: json!({}),
+                idempotency_key: "during-upgrade".into(),
+                schedule_id: None,
+                configuration_snapshot: None,
+            })
+            .await
+    });
+    let waiting = crate::support::wait_until(|| async {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    })
+    .await;
+    assert!(waiting, "the start must wait for the upgrade");
+    upgrade.commit().await.unwrap();
+    let error = start.await.unwrap().unwrap_err().to_string();
+    assert!(error.contains("extension release changed"), "{error}");
 }

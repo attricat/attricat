@@ -7,6 +7,7 @@ pub use attricat_storage as storage;
 
 pub mod blueprint_migration_worker;
 pub mod coordinator;
+pub mod default_extensions;
 pub mod document_text;
 pub mod event_dispatcher;
 pub mod file_worker;
@@ -14,7 +15,6 @@ mod heartbeat;
 pub mod maintenance;
 pub mod malware_scan;
 mod preparation_backoff;
-pub mod record_import_worker;
 pub mod rule_runtime;
 pub mod solution_pack_housekeeping;
 pub mod solution_pack_install_worker;

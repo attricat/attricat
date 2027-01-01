@@ -191,6 +191,22 @@ pub fn run_diagnostic_parts(
     (code, message)
 }
 
+/// The manifest of an installed release, whose content never changes.
+pub(super) async fn installed_release_manifest_on(
+    connection: &mut sqlx::PgConnection,
+    release_id: Uuid,
+) -> Result<attricat_extension_manifest::Manifest, RepositoryError> {
+    // no-workspace-filter: the caller read the release ID from its own installation
+    let manifest: Value =
+        sqlx::query_scalar("SELECT manifest FROM installed_extension_releases WHERE id = $1")
+            .bind(release_id)
+            .fetch_one(connection)
+            .await?;
+    serde_json::from_value(manifest).map_err(|_| {
+        RepositoryError::InvalidExtension("stored extension manifest is invalid".into())
+    })
+}
+
 fn bounded_object(value: &Value, name: &str) -> Result<(), RepositoryError> {
     if !value.is_object()
         || serde_json::to_vec(value).map_or(true, |bytes| bytes.len() > MAX_JSON_BYTES)
@@ -400,14 +416,16 @@ impl AttricatRepository {
         bounded_object(&input.destination_reference, "destination reference")?;
 
         let mut transaction = self.pool.begin().await?;
-        let row: Option<(Uuid, Value, Value)> = sqlx::query_as(
-            concat!("SELECT i.installed_release_id, i.configuration, r.manifest FROM extension_installations i JOIN installed_extension_releases r ON r.id=i.installed_release_id JOIN workspaces w ON w.id=i.workspace_id WHERE i.workspace_id=$1 AND i.extension_id=$2 AND i.state='enabled' AND ", crate::repository::workspace_admits_installation!(), " FOR UPDATE OF i"),
+        // The manifest is read once the lock is held: joined here, a release
+        // changed while waiting for it would match no row.
+        let row: Option<(Uuid, Value)> = sqlx::query_as(
+            concat!("SELECT i.installed_release_id, i.configuration FROM extension_installations i JOIN workspaces w ON w.id=i.workspace_id WHERE i.workspace_id=$1 AND i.extension_id=$2 AND i.state='enabled' AND ", crate::repository::workspace_admits_installation!(), " FOR UPDATE OF i"),
         )
         .bind(self.workspace_id())
         .bind(&input.extension_id)
         .fetch_optional(&mut *transaction)
         .await?;
-        let Some((release, configuration, manifest_value)) = row else {
+        let Some((release, configuration)) = row else {
             return Err(RepositoryError::NotFound("enabled extension installation"));
         };
         if release != input.expected_release_id {
@@ -415,10 +433,7 @@ impl AttricatRepository {
                 "extension release changed; revalidate the operation request".into(),
             ));
         }
-        let manifest: attricat_extension_manifest::Manifest =
-            serde_json::from_value(manifest_value).map_err(|_| {
-                RepositoryError::InvalidExtension("stored extension manifest is invalid".into())
-            })?;
+        let manifest = installed_release_manifest_on(&mut transaction, release).await?;
         let operation = manifest
             .server
             .as_ref()

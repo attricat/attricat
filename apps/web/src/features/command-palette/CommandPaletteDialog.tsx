@@ -33,6 +33,7 @@ import { shortcutExploreSearch } from '../workspace/exploreNavigationSections';
 import { sidebarExploreNavigationOptions } from '../workspace/queryOptions';
 import { useActionPaletteStore } from '../extensions/actionPaletteStore';
 import { PaletteSurfaceActions } from '../extensions/PaletteSurfaceActions';
+import { isComposing } from '../../components/isComposing';
 
 /** The most blueprints listed before a query narrows them. */
 const unfilteredBlueprintLimit = 8;
@@ -160,6 +161,7 @@ export const CommandPaletteDialog = ({
           label={t('commandPalette.search')}
           onChange={(event) => onQueryChange(event.target.value)}
           onKeyDown={(event) => {
+            if (isComposing(event)) return;
             // The list is a menu: the arrows move through it once inside.
             if (event.key === 'ArrowDown') {
               event.preventDefault();

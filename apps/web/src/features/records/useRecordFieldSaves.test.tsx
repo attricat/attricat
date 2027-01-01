@@ -538,6 +538,25 @@ describe('useRecordFieldSaves', () => {
     expect(result.current.fields).toEqual({ title: 'Old' });
   });
 
+  it('clears the failure once its field returns to the saved value', async () => {
+    vi.mocked(updateRecord).mockRejectedValueOnce(new Error('Rejected'));
+    const { result } = renderSaves({ title: 'Old', summary: 'Old' });
+
+    act(() => result.current.commitMany({ title: 'A', summary: 'B' }));
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    const again = new Error('Rejected again');
+    vi.mocked(updateRecord).mockRejectedValueOnce(again);
+    act(() => result.current.commit('title', 'Old'));
+    await waitFor(() => expect(result.current.saving).toBe(false));
+    expect(result.current.error).toBe(again);
+
+    act(() => result.current.commit('summary', 'Old'));
+
+    expect(result.current.pending).toEqual({});
+    expect(result.current.error).toBeNull();
+    expect(updateRecord).toHaveBeenCalledTimes(2);
+  });
+
   it('does not save a value that returns to the saved one', () => {
     const { result } = renderSaves({ title: 'Old' });
     act(() => result.current.commit('title', 'Old'));

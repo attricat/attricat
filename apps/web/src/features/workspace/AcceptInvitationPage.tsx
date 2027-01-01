@@ -159,7 +159,9 @@ export const AcceptInvitationPage = ({
     meta: { toast: false },
     mutationFn: acceptInvitation,
     onSuccess: async () => {
-      form.reset({ secret: '' });
+      // Without `keepDefaultValues`, the next render would put the link's
+      // secret back.
+      form.reset({ secret: '' }, { keepDefaultValues: true });
       // The new grant changes what the session and every page may show.
       await queryClient.invalidateQueries();
     },

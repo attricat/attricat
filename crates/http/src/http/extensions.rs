@@ -21,7 +21,7 @@ use super::{
     conditional,
     error::ApiError,
     extension_field_notes::valid_locale,
-    extractors::{ApiJson, ApiPath, ApiQuery, ZSTD_MEDIA_TYPE, media_type},
+    extractors::{ApiBytes, ApiJson, ApiPath, ApiQuery, ZSTD_MEDIA_TYPE, media_type},
     lists::{Page, PageQuery},
     sessions::{validate_format_locale, validate_time_zone},
 };
@@ -32,7 +32,7 @@ use crate::{
     extension_registry::{DiscoveredRelease, GitHubRepository, RegistryError},
     extensions::{
         ActionCondition, ActionConfirmation, ActionInvocation, CellDeclaration,
-        ContributionTranslation, EditorDeclaration, ExtensionPackage,
+        ContributionPlacement, ContributionTranslation, EditorDeclaration, ExtensionPackage,
         MAX_EXTENSION_IDENTIFIER_BYTES, MAX_NATIVE_ARTIFACT_BYTES, Manifest, RenderingMode,
         UiContribution, UiContributionKind, UiOutlet, validate_schema,
     },
@@ -103,6 +103,10 @@ pub(super) struct RuntimeContribution {
     confirm: Option<ActionConfirmation>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     accepts: Vec<String>,
+    /// What the operation an action starts runs on: the selected records, a
+    /// blueprint, or a search.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operation_scope: Option<crate::extensions::InteractiveScope>,
     #[serde(skip_serializing_if = "Option::is_none")]
     icon: Option<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -273,7 +277,9 @@ pub(super) fn install_error(error: ExtensionInstallError) -> ApiError {
     match error {
         ExtensionInstallError::Package(_) => ApiError::invalid_input(error.to_string()),
         ExtensionInstallError::Storage(
-            ObjectStoreError::Unavailable | ObjectStoreError::TimedOut(_),
+            ObjectStoreError::Unavailable
+            | ObjectStoreError::UntrustedCertificate
+            | ObjectStoreError::TimedOut(_),
         ) => ApiError::service_unavailable("extension artifact storage is unavailable"),
         ExtensionInstallError::Storage(error) => {
             tracing::error!(%error, "extension artifact staging failed");
@@ -427,7 +433,7 @@ pub(super) async fn sideload(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     headers: HeaderMap,
-    archive: Bytes,
+    ApiBytes(archive): ApiBytes,
 ) -> Result<Created<InstallationResponse>, ApiError> {
     // Demo visitors share an administrator account, so they cannot run their own
     // code on the host.
@@ -510,7 +516,7 @@ pub(super) async fn upgrade_archive(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     headers: HeaderMap,
-    archive: Bytes,
+    ApiBytes(archive): ApiBytes,
 ) -> Result<Json<InstallationResponse>, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     require_zstd_archive(&headers)?;
@@ -673,6 +679,7 @@ pub(super) fn runtime_contribution(item: ClientExtensionContribution) -> Runtime
         when: item.when,
         confirm: item.confirm,
         accepts: item.accepts,
+        operation_scope: item.operation_scope,
         icon: item.icon,
         translations: item.translations,
         cell: item.cell,

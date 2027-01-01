@@ -513,3 +513,76 @@ fn sort_items(value: &mut Value) {
         _ => {}
     }
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_link_to_a_deleted_record_can_be_removed(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let definition = r#"
+format_version: 1
+code: linked_note
+name: Linked note
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [title]
+attributes:
+  - code: title
+    value_type: string
+  - code: related
+    value_type: relationship
+    target_blueprint: linked_note
+"#;
+    create_blueprint(&client, &base_url, definition).await;
+    let target = create_record_with(
+        &client,
+        &base_url,
+        "linked_note",
+        json!([scalar("title", "Old")]),
+    )
+    .await;
+    let source = create_record_with(
+        &client,
+        &base_url,
+        "linked_note",
+        json!([scalar("title", "New"), relationship("related", &target)]),
+    )
+    .await;
+    client
+        .delete(format!(
+            "{base_url}/records/{}",
+            target["id"].as_str().unwrap()
+        ))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    let remove = |target: Value| {
+        client
+            .post(format!(
+                "{base_url}/records/{}/relationships/remove",
+                source["id"].as_str().unwrap()
+            ))
+            .json(&json!({"relationships": [{
+                "attribute_code": "related", "target_record_ids": [target]
+            }]}))
+            .send()
+    };
+    let removed = remove(target["id"].clone()).await.unwrap();
+    assert!(removed.status().is_success(), "{}", removed.status());
+    let links: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM attribute_values WHERE record_id = $1::uuid AND relationship_target_record_id IS NOT NULL",
+    )
+    .bind(source["id"].as_str().unwrap())
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(links, 0);
+
+    // An ID that is not linked is still checked.
+    let unknown = remove(json!(uuid::Uuid::new_v4())).await.unwrap();
+    assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+    server.abort();
+}

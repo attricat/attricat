@@ -16,11 +16,12 @@ fn host_api_ranges_must_accept_the_supported_abi() {
         "^1.6",
         "^1.7",
         "^1.8",
+        "^1.9",
     ] {
         value.attricat.host_api = range.into();
         assert!(value.validate(SUPPORTED_HOST_API).is_ok(), "{range}");
     }
-    for range in [">=1.9.0, <2.0.0", "^2", "<1.0.0"] {
+    for range in [">=1.10.0, <2.0.0", "^2", "<1.0.0"] {
         value.attricat.host_api = range.into();
         assert!(value.validate(SUPPORTED_HOST_API).is_err(), "{range}");
     }
@@ -601,6 +602,7 @@ fn ui_contribution_stable_key_enforces_combined_length_boundary() {
         when: None,
         confirm: None,
         accepts: Vec::new(),
+        placement: None,
         icon: None,
         translations: BTreeMap::new(),
         cell: None,
@@ -809,6 +811,37 @@ fn interactive_operations_and_dialog_actions_validate_their_contract() {
 }
 
 #[test]
+fn only_toolbar_and_bulk_actions_are_placed_on_every_blueprint() {
+    let mut value = interactive_manifest();
+    value.ui[0].placement = Some(ContributionPlacement::EveryBlueprint);
+    assert!(value.validate(SUPPORTED_HOST_API).is_ok());
+
+    let mut dialog = interactive_manifest();
+    dialog.ui[1].placement = Some(ContributionPlacement::EveryBlueprint);
+    assert!(dialog.validate(SUPPORTED_HOST_API).is_err());
+
+    value.permissions.push("client.explorer_row_action".into());
+    value.ui[0].outlet = Some(UiOutlet::ExplorerRowAction);
+    assert!(value.validate(SUPPORTED_HOST_API).is_err());
+    value.ui[0].placement = None;
+    assert!(value.validate(SUPPORTED_HOST_API).is_ok());
+}
+
+#[test]
+fn a_dialog_may_accept_files_the_extension_can_take() {
+    let mut value = interactive_manifest();
+    value.ui[1].accepts = vec!["text/csv".into()];
+    assert!(value.validate(SUPPORTED_HOST_API).is_err());
+    value
+        .permissions
+        .extend(["client.files.upload".into(), "artifacts.read".into()]);
+    assert!(value.validate(SUPPORTED_HOST_API).is_ok());
+
+    value.ui[1].accepts = vec!["CSV".into()];
+    assert!(value.validate(SUPPORTED_HOST_API).is_err());
+}
+
+#[test]
 fn field_notes_come_from_a_declared_command_and_reach_badge_actions() {
     let mut value = interactive_manifest();
     value
@@ -839,6 +872,7 @@ fn field_notes_come_from_a_declared_command_and_reach_badge_actions() {
         when: None,
         confirm: None,
         accepts: Vec::new(),
+        placement: None,
         icon: None,
         translations: BTreeMap::new(),
         cell: None,
@@ -1000,6 +1034,7 @@ fn actions_are_host_rendered_and_invoke_what_the_extension_declares() {
         when: None,
         confirm: None,
         accepts: Vec::new(),
+        placement: None,
         icon: None,
         translations: BTreeMap::new(),
         cell: None,
@@ -1136,6 +1171,7 @@ fn validates_record_tabs() {
         }),
         confirm: None,
         accepts: Vec::new(),
+        placement: None,
         icon: Some("tag".into()),
         translations: BTreeMap::from([(
             "pl".into(),
@@ -1215,6 +1251,7 @@ fn validates_navigation_targets() {
             when: None,
             confirm: None,
             accepts: Vec::new(),
+            placement: None,
             icon: None,
             translations: BTreeMap::new(),
             cell: None,
@@ -1234,6 +1271,7 @@ fn validates_navigation_targets() {
             when: None,
             confirm: None,
             accepts: Vec::new(),
+            placement: None,
             icon: None,
             translations: BTreeMap::new(),
             cell: None,
@@ -1430,6 +1468,7 @@ fn validates_mediated_capabilities_and_matching_placement() {
         when: None,
         confirm: None,
         accepts: Vec::new(),
+        placement: None,
         icon: None,
         translations: BTreeMap::new(),
         cell: None,
@@ -1450,6 +1489,7 @@ fn validates_mediated_capabilities_and_matching_placement() {
         when: None,
         confirm: None,
         accepts: Vec::new(),
+        placement: None,
         icon: None,
         translations: BTreeMap::new(),
         cell: None,
@@ -1498,6 +1538,7 @@ fn validates_declarative_cells() {
         when: None,
         confirm: None,
         accepts: Vec::new(),
+        placement: None,
         icon: None,
         translations: BTreeMap::new(),
         cell: Some(cell()),
@@ -1618,6 +1659,7 @@ fn validates_generic_scoped_configuration_and_commands() {
         when: None,
         confirm: None,
         accepts: Vec::new(),
+        placement: None,
         icon: None,
         translations: BTreeMap::new(),
         cell: None,
@@ -1662,6 +1704,7 @@ fn validates_explicit_context_outlet_kinds_and_capabilities() {
         when: None,
         confirm: None,
         accepts: Vec::new(),
+        placement: None,
         icon: None,
         translations: BTreeMap::new(),
         cell: None,
@@ -1681,6 +1724,7 @@ fn validates_explicit_context_outlet_kinds_and_capabilities() {
         when: None,
         confirm: None,
         accepts: Vec::new(),
+        placement: None,
         icon: None,
         translations: BTreeMap::new(),
         cell: None,

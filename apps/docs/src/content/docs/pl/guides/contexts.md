@@ -42,7 +42,7 @@ Kontekst `default` zawsze ma identyfikator `00000000-0000-4000-8000-000000000001
 
 ## Zmiana drzewa
 
-Możesz przenieść kontekst pod inny kontekst nadrzędny za pomocą `acli context update <context-id> --parent-id <parent-id> --data <metadata-json>` lub [API](/pl/reference/api/); strona **Konteksty** tylko tworzy i usuwa konteksty. Zanim przeniesienie zostanie zapisane, Attricat sprawdza każdy rekord względem jego nowego łańcucha dziedziczenia. Jeśli którykolwiek rekord stałby się nieprawidłowy, na przykład przez utratę wymaganej wartości, Attricat odrzuca przeniesienie.
+Możesz przenieść kontekst pod inny kontekst nadrzędny za pomocą `acli context update <context-id> --parent-id <parent-id> --data <metadata-json>` lub [API](/pl/reference/api/); strona **Konteksty** tylko tworzy i usuwa konteksty. Zanim przeniesienie zostanie zapisane, Attricat sprawdza każdy rekord względem jego nowego łańcucha dziedziczenia. Jeśli którykolwiek rekord stałby się nieprawidłowy, na przykład przez utratę wymaganej wartości, Attricat odrzuca przeniesienie. W obszarze roboczym, który ma więcej niż 5000 rekordów, nie można przenieść kontekstu (`422 context_move_too_large`), dlatego ustal drzewo, zanim wczytasz duży katalog. Zmiana samych metadanych nie ma tego limitu.
 
 Nie możesz usunąć kontekstu `default` ani kontekstu, który ma konteksty podrzędne, wartości lub wykonania rozszerzeń.
 

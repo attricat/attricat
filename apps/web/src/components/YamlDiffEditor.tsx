@@ -6,7 +6,7 @@ import { useMonacoTheme } from './monacoTheme';
 import { configureYaml, yamlLanguageId } from './yamlLanguage';
 
 /** Height of a side-by-side definition diff. */
-export const YAML_DIFF_EDITOR_HEIGHT = 560;
+const YAML_DIFF_EDITOR_HEIGHT = 560;
 
 const diffEditorOptions = {
   automaticLayout: true,

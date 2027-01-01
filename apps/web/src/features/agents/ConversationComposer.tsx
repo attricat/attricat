@@ -18,14 +18,28 @@ import { useAgentsUnavailableReason } from './useAgentsUnavailableReason';
 import { useMessageAttachments } from './useMessageAttachments';
 import { errorMessage } from '../../api/errors';
 
+/**
+ * Sets up a new conversation before its first message is sent. It runs again,
+ * with `isRetry`, when the message is sent again after a failure.
+ */
+export type PrepareConversation = (
+  conversationId: string,
+  options: { isRetry: boolean },
+) => Promise<unknown>;
+
 /** The conversation messages go to, or how the first message starts one. */
 type ComposerConversation =
-  | { conversationId: string; createConversation?: never }
+  | {
+      conversationId: string;
+      createConversation?: never;
+      prepareConversation?: never;
+    }
   | {
       /** `null` until the first message creates the conversation. */
       conversationId: null;
       /** Creates the conversation for the first message; returns its ID. */
       createConversation: (content: string) => Promise<string>;
+      prepareConversation?: PrepareConversation;
     };
 
 type ConversationComposerProps = ComposerConversation & {
@@ -77,13 +91,17 @@ export const ConversationComposer = (props: ConversationComposerProps) => {
   const [createdId, setCreatedId] = useState<string | null>(null);
   const conversationFor = async (content: string) => {
     if (props.conversationId !== null) return props.conversationId;
-    if (createdId) return createdId;
+    if (createdId) {
+      await props.prepareConversation?.(createdId, { isRetry: true });
+      return createdId;
+    }
     const id = await props.createConversation(content);
     setCreatedId(id);
     // Listed now, even if sending the first message fails.
     void client.invalidateQueries({
       queryKey: agentQueryKeys.conversations(),
     });
+    await props.prepareConversation?.(id, { isRetry: false });
     return id;
   };
   const send = useMutation({

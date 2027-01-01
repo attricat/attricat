@@ -209,20 +209,8 @@ pub(in super::super) async fn command(
         .await
     {
         Ok(response) => response,
-        Err(ExtensionRuntimeError::CommandRejected(mut rejection)) => {
-            // The reason reaches whoever ran the command, so it must not
-            // carry a secret the component read.
-            rejection.message = repository
-                .without_extension_secrets(&extension_id, &rejection.message)
-                .await;
-            // The code is returned too; one that carried a secret is replaced.
-            if repository
-                .without_extension_secrets(&extension_id, &rejection.code)
-                .await
-                != rejection.code
-            {
-                rejection.code = crate::extension_runtime::DEFAULT_REJECTION_CODE.into();
-            }
+        Err(ExtensionRuntimeError::CommandRejected(rejection)) => {
+            let rejection = rejection.without_secrets(&repository, &extension_id).await;
             return Err(ApiError::extension_command_rejected(
                 &extension_id,
                 &rejection,
@@ -319,7 +307,12 @@ pub(in super::super) async fn ensure_contribution_placed(
     if revisions.is_empty() {
         return Err(ApiError::forbidden());
     }
+    // Every remaining revision is a record blueprint of this workspace: the
+    // run or command checks the one the caller names.
     for (item, view) in views {
+        if item.placement == Some(ContributionPlacement::EveryBlueprint) {
+            return Ok(());
+        }
         if repository
             .views_list_contribution(&revisions, &manifest.attricat.id, &item.id, item.view, view)
             .await?

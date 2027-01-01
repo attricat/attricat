@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -36,17 +36,22 @@ export const ImportLexiconDialog = ({
   const [file, setFile] = useState<{ name: string; content: LexiconFile }>();
   const [fileError, setFileError] = useState<string>();
   const [mode, setMode] = useState<LexiconImportMode>(lexiconImportModes.merge);
+  // Only the file chosen last counts, whichever is read first.
+  const lastSelected = useRef<File>(undefined);
   const readFile = async (selected: File | undefined) => {
+    lastSelected.current = selected;
     setFile(undefined);
     setFileError(undefined);
     if (!selected) return;
     let content: LexiconFile;
     try {
-      content = parseLexiconFile(selected.name, await selected.text());
+      content = await parseLexiconFile(selected.name, await selected.text());
     } catch {
-      setFileError(t('lexicon.invalidFile'));
+      if (lastSelected.current === selected)
+        setFileError(t('lexicon.invalidFile'));
       return;
     }
+    if (lastSelected.current !== selected) return;
     const language = canonicalLanguage(content.language);
     if (language)
       setFile({ name: selected.name, content: { ...content, language } });
@@ -93,6 +98,10 @@ export const ImportLexiconDialog = ({
               accept={LEXICON_FILE_ACCEPT}
               hidden
               onChange={(event) => void readFile(event.target.files?.[0])}
+              onClick={(event) => {
+                // Choosing the same file again, once corrected, is a change.
+                event.currentTarget.value = '';
+              }}
               type="file"
             />
           </Button>

@@ -33,6 +33,23 @@ use std::time::Instant;
 use tracing::Instrument;
 use uuid::Uuid;
 
+/// How many items `field` asks for: at most `max`, which the deployment sets,
+/// and `default` or the most it allows when the request does not say.
+fn page_limit(
+    field: &str,
+    requested: Option<u32>,
+    default: u32,
+    max: u32,
+) -> Result<u32, ApiError> {
+    let limit = requested.unwrap_or(default.min(max));
+    if limit == 0 || limit > max {
+        return Err(ApiError::invalid_input(format!(
+            "{field} must be between 1 and {max}"
+        )));
+    }
+    Ok(limit)
+}
+
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PreviewQuery {
@@ -67,19 +84,16 @@ pub(super) async fn get_preview(
     ApiQuery(query): ApiQuery<PreviewQuery>,
 ) -> Result<Json<RecordPreviewResponse>, ApiError> {
     let depth = query.relationship_depth.unwrap_or(1);
-    let limit = query
-        .relationship_limit
-        .unwrap_or(DEFAULT_PREVIEW_RELATIONSHIP_ITEMS);
+    let limit = page_limit(
+        "relationship_limit",
+        query.relationship_limit,
+        DEFAULT_PREVIEW_RELATIONSHIP_ITEMS,
+        state.max_preview_relationship_items,
+    )?;
     if depth > state.max_preview_relationship_depth {
         return Err(ApiError::invalid_input(format!(
             "relationship_depth must not exceed {}",
             state.max_preview_relationship_depth
-        )));
-    }
-    if limit == 0 || limit > state.max_preview_relationship_items {
-        return Err(ApiError::invalid_input(format!(
-            "relationship_limit must be between 1 and {}",
-            state.max_preview_relationship_items
         )));
     }
     let (record, context) = repository
@@ -137,13 +151,12 @@ pub(super) async fn list_previews(
 ) -> Result<Json<RecordPreviewPage>, ApiError> {
     // Labels show linked records' values only to readers of those records.
     let repository = repository.with_authorization_actor(principal.actor());
-    let limit = query.limit.unwrap_or(DEFAULT_PAGE_SIZE);
-    if limit == 0 || limit > state.max_record_page_size {
-        return Err(ApiError::invalid_input(format!(
-            "limit must be between 1 and {}",
-            state.max_record_page_size
-        )));
-    }
+    let limit = page_limit(
+        "limit",
+        query.limit,
+        DEFAULT_PAGE_SIZE,
+        state.max_record_page_size,
+    )?;
     Ok(Json(
         repository
             .list_previews(
@@ -171,6 +184,55 @@ pub(super) async fn search_record_previews(
     Ok(JsonResponse::new(response))
 }
 
+/// Records one step of [`searched_record_ids`] finds. Every step resolves the
+/// search again, so pages of the size clients get would spend most of a large
+/// search on that.
+const SEARCHED_IDS_PAGE_SIZE: u32 = 1_000;
+
+/// Every record a search finds, in its order, or `None` past `max`.
+pub(super) async fn searched_record_ids(
+    state: &AppState,
+    repository: crate::repository::AttricatRepository,
+    principal: super::auth::AuthenticatedPrincipal,
+    workspace: super::auth::ActiveWorkspace,
+    timing: &RequestTiming,
+    input: SearchRecordsRequest,
+    max: usize,
+) -> Result<Option<Vec<uuid::Uuid>>, ApiError> {
+    let mut ids = Vec::new();
+    let mut cursor = None;
+    loop {
+        let page = SearchRecordsRequest {
+            include_total: false,
+            include_blueprint: false,
+            include_previews: false,
+            page: crate::model::SearchPage {
+                size: Some(SEARCHED_IDS_PAGE_SIZE),
+                cursor: cursor.take(),
+            },
+            ..input.clone()
+        };
+        let response = search_records_page(
+            state,
+            repository.clone(),
+            principal,
+            workspace,
+            timing,
+            page,
+            SEARCHED_IDS_PAGE_SIZE,
+        )
+        .await?;
+        ids.extend(response.items.iter().map(|item| item.id));
+        if ids.len() > max {
+            return Ok(None);
+        }
+        match response.next_cursor {
+            Some(next) => cursor = Some(next),
+            None => return Ok(Some(ids)),
+        }
+    }
+}
+
 /// One page of a record search, as `POST /records/search` answers it.
 pub(super) async fn search_records(
     state: &AppState,
@@ -179,6 +241,29 @@ pub(super) async fn search_records(
     workspace: super::auth::ActiveWorkspace,
     timing: &RequestTiming,
     input: SearchRecordsRequest,
+) -> Result<crate::model::RecordSearchResponse, ApiError> {
+    let max_page_size = state.max_record_page_size;
+    search_records_page(
+        state,
+        repository,
+        principal,
+        workspace,
+        timing,
+        input,
+        max_page_size,
+    )
+    .await
+}
+
+/// [`search_records`] with pages of up to `max_page_size` records.
+async fn search_records_page(
+    state: &AppState,
+    repository: crate::repository::AttricatRepository,
+    principal: super::auth::AuthenticatedPrincipal,
+    workspace: super::auth::ActiveWorkspace,
+    timing: &RequestTiming,
+    input: SearchRecordsRequest,
+    max_page_size: u32,
 ) -> Result<crate::model::RecordSearchResponse, ApiError> {
     let caller = principal.0;
     let code = &input.blueprint.code;
@@ -189,13 +274,12 @@ pub(super) async fn search_records(
             "relationship_tree_facets must contain at most {MAX_SEARCH_FILTERS} items"
         )));
     }
-    let limit = input.page.size.unwrap_or(DEFAULT_PAGE_SIZE);
-    if limit == 0 || limit > state.max_record_page_size {
-        return Err(ApiError::invalid_input(format!(
-            "page.size must be between 1 and {}",
-            state.max_record_page_size
-        )));
-    }
+    let limit = page_limit(
+        "page.size",
+        input.page.size,
+        DEFAULT_PAGE_SIZE,
+        max_page_size,
+    )?;
     // The export status filter is a predicate of the page query, so it never
     // materializes the records it matches.
     if let Some(export) = &input.export_status {
@@ -734,4 +818,19 @@ pub(super) async fn record_labels(
     Ok(Json(RecordLabelsResponse {
         items: repository.record_labels(&record_ids).await?,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unstated_limit_stays_within_the_deployments_maximum() {
+        let limit = |requested, max| page_limit("limit", requested, 20, max).ok();
+        assert_eq!(limit(None, 100), Some(20));
+        assert_eq!(limit(None, 5), Some(5));
+        assert_eq!(limit(Some(5), 5), Some(5));
+        assert_eq!(limit(Some(6), 5), None);
+        assert_eq!(limit(Some(0), 5), None);
+    }
 }

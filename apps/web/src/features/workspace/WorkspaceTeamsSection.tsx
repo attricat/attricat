@@ -119,6 +119,7 @@ const TeamDialog = ({
         <form.Field name="member_user_ids">
           {(field) => (
             <Autocomplete
+              getOptionKey={(user) => user.id}
               getOptionLabel={(user) => userLabel(user)}
               multiple
               onChange={(_, selected) =>

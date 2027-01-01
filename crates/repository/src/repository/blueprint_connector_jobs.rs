@@ -459,7 +459,12 @@ impl AttricatRepository {
                 && let Err(error) = self.run_blueprint_connector_job(*id, &occurrence).await
             {
                 tracing::warn!(job=%id, %error, "connector job occurrence could not be queued");
-                continue;
+                // A database failure passes, so the occurrence is retried. A
+                // job that cannot start waits for its next interval, or it
+                // would keep a slot of every sweep from jobs that can.
+                if matches!(error, RepositoryError::Database(_)) {
+                    continue;
+                }
             }
             let next = Utc::now() + Duration::seconds(i64::from(*interval));
             sqlx::query("UPDATE blueprint_connector_jobs SET next_at=$3,updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 AND next_at=$4")
@@ -603,8 +608,7 @@ impl AttricatRepository {
                 }) {
                 Ok(_) => started += 1,
                 Err(error) => {
-                    // Keep the watermark, like an interval occurrence keeps
-                    // `next_at`, so the changes are exported once the job can
+                    // Keep the watermark, so the changes are exported once the job can
                     // run again instead of being skipped. Back off so the job
                     // leaves this tick's slots to others meanwhile.
                     tracing::warn!(job=%id, %error, "triggered connector run could not be queued");

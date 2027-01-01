@@ -2,8 +2,12 @@ import type { LucideIcon } from 'lucide-react';
 import { createElement, lazy, Suspense } from 'react';
 
 // Motion and the gesture definitions load in their own chunk, so the initial
-// bundle only carries this wrapper.
-const AnimatedNavigationIcon = lazy(() => import('./AnimatedNavigationIcon'));
+// bundle only carries this wrapper. A failed download leaves the static icon.
+const AnimatedNavigationIcon = lazy(() =>
+  import('./AnimatedNavigationIcon').catch(() => ({
+    default: ({ icon }: { icon: LucideIcon }) => createElement(icon),
+  })),
+);
 
 /**
  * A registry icon for the side navigation. It plays a short gesture while its

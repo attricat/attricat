@@ -58,6 +58,7 @@ error_codes! {
     BlueprintInUse = "blueprint_in_use",
     BlueprintRevisionUnchanged = "blueprint_revision_unchanged",
     BootstrapWorkspaceProtected = "bootstrap_workspace_protected",
+    BulkPublishTooLarge = "bulk_publish_too_large",
     CatalogResetNotConfirmed = "catalog_reset_not_confirmed",
     CliLoginDenied = "cli_login_denied",
     CliLoginExpired = "cli_login_expired",
@@ -67,20 +68,8 @@ error_codes! {
     Conflict = "conflict",
     ContextCycle = "context_cycle",
     ContextInUse = "context_in_use",
+    ContextMoveTooLarge = "context_move_too_large",
     CsrfFailed = "csrf_failed",
-    CsvDuplicateKey = "csv_duplicate_key",
-    CsvEmpty = "csv_empty",
-    CsvExportTooLarge = "csv_export_too_large",
-    CsvMalformed = "csv_malformed",
-    CsvNotUtf8 = "csv_not_utf8",
-    CsvRowEmpty = "csv_row_empty",
-    CsvRowTooLong = "csv_row_too_long",
-    CsvTargetAmbiguous = "csv_target_ambiguous",
-    CsvTargetLookupTooLarge = "csv_target_lookup_too_large",
-    CsvTargetNotFound = "csv_target_not_found",
-    CsvTooManyColumns = "csv_too_many_columns",
-    CsvTooManyRows = "csv_too_many_rows",
-    CsvValueInvalid = "csv_value_invalid",
     CurrentPasswordIncorrect = "current_password_incorrect",
     DataQualityFilterForbidden = "data_quality_filter_forbidden",
     DefaultContextOnly = "default_context_only",
@@ -102,6 +91,7 @@ error_codes! {
     ExtensionDestinationMismatch = "extension_destination_mismatch",
     ExtensionDestinationUnapproved = "extension_destination_unapproved",
     ExtensionInputFileUnavailable = "extension_input_file_unavailable",
+    ExtensionRunSearchTooLarge = "extension_run_search_too_large",
     FileAttributeReadonly = "file_attribute_readonly",
     FileCardinalityExceeded = "file_cardinality_exceeded",
     FileCountExceeded = "file_count_exceeded",
@@ -201,7 +191,6 @@ error_codes! {
     RecordBlueprintCurrent = "record_blueprint_current",
     RecordCheckFailed = "record_check_failed",
     RecordIdTaken = "record_id_taken",
-    RecordImportStateConflict = "record_import_state_conflict",
     RecordLimitReached = "record_limit_reached",
     RecordLocked = "record_locked",
     RecordSchemaMismatch = "record_schema_mismatch",
@@ -461,6 +450,9 @@ impl RepositoryError {
             Self::InvalidCode => plain(Unprocessable, Code::InvalidCode),
             Self::DefaultContextProtected => plain(Unprocessable, Code::DefaultContextProtected),
             Self::ContextCycle => plain(Unprocessable, Code::ContextCycle),
+            Self::ContextMoveTooLarge { max } => {
+                plain(Unprocessable, Code::ContextMoveTooLarge).with_details(json!({ "max": max }))
+            }
             Self::ContextInUse => plain(Unprocessable, Code::ContextInUse),
             Self::LastWorkspaceOwner => plain(Conflict, Code::LastWorkspaceOwner),
             Self::AccountSoleOwner(workspaces) => plain(Conflict, Code::AccountSoleOwner)
@@ -509,8 +501,7 @@ impl RepositoryError {
             | Self::InvalidContext
             | Self::InvalidGeneratedSequence(_)
             | Self::InvalidAttributeSelector
-            | Self::InvalidPage(_)
-            | Self::InvalidRecordImport(_) => plain(Unprocessable, Code::InvalidInput),
+            | Self::InvalidPage(_) => plain(Unprocessable, Code::InvalidInput),
             Self::NotFound(_) => plain(NotFound, Code::NotFound),
             Self::ActorNotAuthorized | Self::TokenPermissionsUnavailable => ErrorDescription::new(
                 Forbidden,
@@ -879,36 +870,10 @@ impl RepositoryError {
                 "max_records": max_records,
                 "max_depth": max_depth,
             })),
-            Self::CsvUnreadable(problem) => {
-                use super::record_imports::CsvProblem;
-                let (code, details) = match problem {
-                    CsvProblem::NotUtf8 => (Code::CsvNotUtf8, None),
-                    CsvProblem::Empty => (Code::CsvEmpty, None),
-                    CsvProblem::Malformed { line } => {
-                        (Code::CsvMalformed, Some(json!({ "line": line })))
-                    }
-                    CsvProblem::RowTooLong { row, columns } => (
-                        Code::CsvRowTooLong,
-                        Some(json!({ "row": row, "columns": columns })),
-                    ),
-                    CsvProblem::TooManyRows { max } => {
-                        (Code::CsvTooManyRows, Some(json!({ "max": max })))
-                    }
-                    CsvProblem::TooManyColumns { max } => {
-                        (Code::CsvTooManyColumns, Some(json!({ "max": max })))
-                    }
-                };
-                let described = plain(Unprocessable, code);
-                match details {
-                    Some(details) => described.with_details(details),
-                    None => described,
-                }
+            Self::ExtensionRunSearchTooLarge { max } => {
+                plain(Unprocessable, Code::ExtensionRunSearchTooLarge)
+                    .with_details(json!({ "max": max }))
             }
-            Self::CsvExportTooLarge { max } => {
-                plain(Unprocessable, Code::CsvExportTooLarge).with_details(json!({ "max": max }))
-            }
-            Self::RecordImportState(status) => plain(Conflict, Code::RecordImportStateConflict)
-                .with_details(json!({ "status": status })),
             Self::RecordIdTaken(record_id) => {
                 plain(Conflict, Code::RecordIdTaken).with_details(json!({ "record_id": record_id }))
             }
@@ -955,6 +920,9 @@ impl RepositoryError {
             })),
             Self::PublicationChannelDisabled => {
                 plain(Unprocessable, Code::PublicationChannelDisabled)
+            }
+            Self::BulkPublishTooLarge { max } => {
+                plain(Unprocessable, Code::BulkPublishTooLarge).with_details(json!({ "max": max }))
             }
             Self::PublicationActorRequired => plain(Internal, Code::InternalError),
             // `reason` is the message without its "invalid … definition"
@@ -1079,6 +1047,11 @@ impl RepositoryError {
                 Unavailable,
                 Code::ServiceUnavailable,
                 "the change conflicted with another one; try again",
+            ),
+            error @ Self::Database(_) if error.is_unstorable_text() => ErrorDescription::new(
+                Unprocessable,
+                Code::InvalidInput,
+                "text must not contain NUL characters",
             ),
             Self::Database(_) => {
                 ErrorDescription::new(Internal, Code::InternalError, "database operation failed")

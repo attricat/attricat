@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import type { ExplorerSearch } from './search';
-import type { RecordSearchScope } from '../records/api';
 import { CreateRecordButton } from './CreateRecordButton';
 import { PageHeader } from '../../components/PageHeader';
 import { ExplorerIcon } from '../../components/systemIcons';
 import { ExplorerActionsMenu } from './ExplorerActionsMenu';
 import type { PageTitleBlueprint } from '../../components/PageTitle';
 import { BlueprintMigrationBadge } from '../blueprints/BlueprintMigrationBadge';
+import type { PaletteSurface } from '../extensions/actionPaletteStore';
 import { useCan } from '../auth/useCan';
 import { capabilities } from '../auth/capabilities';
 
@@ -19,8 +19,8 @@ type Props = {
   locked: boolean;
   /** The search's relationship facets; a picker's new record starts from them. */
   relationshipFacets?: ExplorerSearch['relationshipFacets'];
-  /** The search the results show, which Export saves; absent while it cannot run. */
-  exportScope?: RecordSearchScope;
+  /** Where extensions' actions for the blueprint are offered. */
+  extensionSurface?: PaletteSurface;
 };
 
 export const ExplorerPageHeader = ({
@@ -29,7 +29,7 @@ export const ExplorerPageHeader = ({
   blueprintRecord,
   locked,
   relationshipFacets,
-  exportScope,
+  extensionSurface,
 }: Props) => {
   const { t } = useTranslation();
   // Checked here too, so the header leaves no room for a missing action.
@@ -54,8 +54,7 @@ export const ExplorerPageHeader = ({
         blueprint && (
           <ExplorerActionsMenu
             blueprint={{ ...blueprintRecord, code: blueprint }}
-            canImport={canCreate && !locked}
-            exportScope={exportScope}
+            extensionSurface={extensionSurface}
           />
         )
       }

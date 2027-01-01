@@ -32,7 +32,7 @@ pub const MANIFEST_VERSION: u32 = 1;
 /// The host ABI accepted by manifests: the `attricat:host` WIT package version.
 /// It evolves additively, so a manifest whose `attricat.host_api` range accepts
 /// it may use every server and client feature.
-pub const SUPPORTED_HOST_API: &str = "1.8.0";
+pub const SUPPORTED_HOST_API: &str = "1.9.0";
 pub const MAX_EXTENSION_ARCHIVE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_EXTENSION_UNPACKED_BYTES: usize = 128 * 1024 * 1024;
 /// A server component, which leaves room for a debug build. This bounds what is
@@ -436,12 +436,6 @@ pub struct RateLimit {
     pub burst: Option<u32>,
 }
 
-/// The default budget of a release across its rules without a `rate_limit`.
-pub const DEFAULT_RATE_LIMIT: RateLimit = RateLimit {
-    requests: 60,
-    per_seconds: 60,
-    burst: None,
-};
 pub const MAX_RATE_LIMIT_REQUESTS: u32 = 100_000;
 pub const MAX_RATE_LIMIT_SECONDS: u32 = 86_400;
 pub const MAX_RESPONSE_HEADERS: usize = 16;
@@ -806,6 +800,9 @@ pub enum InteractiveScope {
     /// One blueprint revision: the run selects nothing, cannot read records,
     /// and may only create or upsert records of that revision.
     Blueprint,
+    /// Every record a search found when the run started, of one blueprint.
+    /// The run only reads them, through `blueprint-records`.
+    Search,
 }
 
 impl InteractiveScope {
@@ -813,7 +810,15 @@ impl InteractiveScope {
         match self {
             Self::Selection => "selection",
             Self::Blueprint => "blueprint",
+            Self::Search => "search",
         }
+    }
+
+    /// The scope a stored code names.
+    pub fn parse(code: &str) -> Option<Self> {
+        [Self::Selection, Self::Blueprint, Self::Search]
+            .into_iter()
+            .find(|scope| scope.as_str() == code)
     }
 
     fn is_selection(&self) -> bool {
@@ -848,6 +853,10 @@ pub struct UiContribution {
     /// rejected elsewhere. It appears only on blueprints whose view lists it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ContributionView>,
+    /// Where an Explorer toolbar or bulk action appears besides the
+    /// blueprints whose table view lists it; rejected elsewhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<ContributionPlacement>,
     #[serde(default)]
     pub route: Option<String>,
     #[serde(default)]
@@ -862,8 +871,8 @@ pub struct UiContribution {
     /// A host-owned confirmation shown before an action runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirm: Option<ActionConfirmation>,
-    /// Media types of the file an operation action asks for before it starts;
-    /// the file becomes the run's `source` input.
+    /// Media types of the file an operation action asks for before it starts,
+    /// or a dialog may ask for; the file becomes the run's `source` input.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accepts: Vec<String>,
     /// One of [`HOST_ICONS`], drawn by the host beside an action's title.
@@ -1037,6 +1046,15 @@ pub enum ContributionView {
     Detail,
     /// The Explorer table: its row, bulk and toolbar actions.
     Table,
+}
+
+/// How an Explorer action is placed without a blueprint view listing it.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ContributionPlacement {
+    /// On every record blueprint. A view that lists the action still decides
+    /// its position there.
+    EveryBlueprint,
 }
 
 impl ContributionView {

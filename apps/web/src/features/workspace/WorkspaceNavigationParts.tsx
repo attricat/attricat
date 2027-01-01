@@ -10,16 +10,10 @@ import {
   Tooltip,
   Typography,
   MenuItem,
-  type Theme,
 } from '@mui/material';
 import { memo, useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  GripVerticalIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, Trash2Icon } from 'lucide-react';
 import {
   exploreNavigationSectionMaxLength,
   navigationRolesWidth,
@@ -32,6 +26,8 @@ import {
   dragTypes,
   sortableSectionId,
 } from './navigationDraft';
+import { DragHandle } from '../../components/DragHandle';
+import { liftedSx } from '../../components/dragStyles';
 
 /** Edits a shortcut row asks for, naming itself by section and row key. */
 export type RowActionHandlers = {
@@ -69,38 +65,6 @@ const ActionButton = ({
     </span>
   </Tooltip>
 );
-
-/** The drag handle of a shortcut or section. */
-const DragHandle = ({
-  disabled,
-  dragging,
-  handleRef,
-  label,
-}: {
-  disabled: boolean;
-  dragging: boolean;
-  handleRef: (element: Element | null) => void;
-  label: string;
-}) => (
-  <IconButton
-    aria-label={label}
-    disabled={disabled}
-    ref={handleRef}
-    size="small"
-    sx={{ cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none' }}
-  >
-    <GripVerticalIcon />
-  </IconButton>
-);
-
-/** Lifts a dragged row or section above the others. */
-const draggingSx = (dragging: boolean) => ({
-  boxShadow: dragging ? 3 : undefined,
-  // Shadows barely show on dark paper, so outline the lifted item too.
-  outline: (theme: Theme) =>
-    dragging ? `1px solid ${theme.palette.divider}` : 'none',
-  zIndex: dragging ? 1 : undefined,
-});
 
 /**
  * Every prop is stable unless this row's own data changes, so editing one of
@@ -151,7 +115,7 @@ export const ShortcutRow = memo(function ShortcutRow({
         px: 1,
         py: 0.5,
         '& + &': { borderTop: 1, borderColor: 'divider' },
-        ...draggingSx(isDragSource),
+        ...liftedSx(isDragSource),
       }}
     >
       <DragHandle
@@ -322,7 +286,7 @@ export const NamedSection = ({
   }, [focusName]);
   const label = name.trim() || t('workspace.navigationUnnamedSection');
   return (
-    <Paper ref={ref} sx={draggingSx(isDragSource)} variant="outlined">
+    <Paper ref={ref} sx={liftedSx(isDragSource)} variant="outlined">
       <Box
         sx={{
           alignItems: 'flex-start',

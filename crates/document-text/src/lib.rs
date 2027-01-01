@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 /// Increases whenever extraction output changes, so stored text produced by an
 /// older extractor can be recognised and produced again.
-pub const EXTRACTOR_VERSION: u32 = 1;
+pub const EXTRACTOR_VERSION: u32 = 2;
 
 /// Upper bounds on the work one document may cause.
 #[derive(Clone, Copy, Debug)]

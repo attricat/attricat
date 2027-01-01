@@ -75,12 +75,7 @@ async fn scoped_export_fans_out_to_channels_via_existing_task_queue(pool: sqlx::
         .install("test", &archive)
         .await
         .unwrap();
-    for capability in [
-        "attricat.read",
-        "attricat.write",
-        "artifacts.read",
-        "artifacts.write",
-    ] {
+    for &capability in attricat_repository::default_extensions::CSV_EXTENSION.permissions {
         repository
             .grant_extension("attricat-connector-csv", "capability", capability)
             .await
@@ -415,4 +410,39 @@ async fn scoped_export_fans_out_to_channels_via_existing_task_queue(pool: sqlx::
             .id,
         job.id
     );
+}
+
+/// One more due job than a sweep takes.
+const BROKEN_JOBS: i64 = 17;
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn jobs_that_cannot_start_wait_for_their_next_interval(pool: sqlx::PgPool) {
+    let workspace = support::bootstrap_workspace_id();
+    let repository = AttricatRepository::system(pool.clone()).for_workspace(workspace);
+    // The extension is not installed, so no job can start.
+    sqlx::query(
+        "INSERT INTO blueprint_connector_jobs (id, workspace_id, blueprint_id, code, direction, extension_id, operation_id, interval_seconds, next_at)
+         SELECT gen_random_uuid(), $1, gen_random_uuid(), 'job_' || n, 'export', 'missing-connector', 'export', 3600, clock_timestamp() - interval '1 minute'
+         FROM generate_series(1, $2) AS n",
+    )
+    .bind(workspace)
+    .bind(BROKEN_JOBS)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // The first sweep makes room for the job it could not take.
+    for _ in 0..2 {
+        repository
+            .produce_due_blueprint_connector_jobs()
+            .await
+            .unwrap();
+    }
+    let waiting: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM blueprint_connector_jobs WHERE enabled AND next_at BETWEEN clock_timestamp() + interval '59 minutes' AND clock_timestamp() + interval '1 hour'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(waiting, BROKEN_JOBS);
 }

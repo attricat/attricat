@@ -124,8 +124,6 @@ pub(crate) const MAX_REMOVE_VALUES: usize = 20;
 /// Relationship sets per relationship mutation, and targets per set.
 const MAX_RELATIONSHIP_SETS: usize = 20;
 const MAX_RELATIONSHIP_TARGETS: usize = 100;
-const MAX_SAVED_SEARCH_NAME_BYTES: usize = 120;
-const MAX_SAVED_SEARCH_DESCRIPTION_BYTES: usize = 500;
 const MAX_SAVED_SEARCH_QUERY_BYTES: usize = 4_096;
 const SAVED_SEARCH_VISIBILITIES: [&str; 2] = [
     SavedViewVisibility::NAMED[0].as_str(),
@@ -211,10 +209,10 @@ struct SavedSearchInput<'a> {
 
 fn valid_saved_search_input(input: SavedSearchInput<'_>) -> bool {
     !input.name.is_empty()
-        && input.name.len() <= MAX_SAVED_SEARCH_NAME_BYTES
-        && input
-            .description
-            .is_none_or(|description| description.len() <= MAX_SAVED_SEARCH_DESCRIPTION_BYTES)
+        && input.name.chars().count() <= attricat_validation::saved_search::MAX_NAME_CHARS
+        && input.description.is_none_or(|description| {
+            description.chars().count() <= attricat_validation::saved_search::MAX_DESCRIPTION_CHARS
+        })
         && SAVED_SEARCH_VISIBILITIES.contains(&input.visibility)
         && !input.blueprint.is_empty()
         && input.blueprint.len() <= MAX_BLUEPRINT_BYTES
@@ -621,6 +619,15 @@ fn notification_ids(arguments: &Value) -> Result<Vec<Uuid>, ToolError> {
     Ok(ids)
 }
 
+/// Whether `mark_notifications_read` marks as read, its default, or unread.
+fn marks_read(arguments: &Value) -> Result<bool, ToolError> {
+    #[derive(Deserialize)]
+    struct Input {
+        read: Option<bool>,
+    }
+    Ok(decode::<Input>(arguments.clone())?.read.unwrap_or(true))
+}
+
 fn empty_object() -> Value {
     json!({})
 }
@@ -728,6 +735,14 @@ mod tests {
             "Permanently delete 1 notification from your inbox."
         );
         assert!(change_summary("delete_notifications", &json!({"notification_ids":[]})).is_err());
+        // Taking "false" for the default would do the opposite of what it says.
+        assert!(
+            change_summary(
+                "mark_notifications_read",
+                &json!({"notification_ids":[id],"read":"false"})
+            )
+            .is_err()
+        );
         let too_many: Vec<Uuid> = (0..=MAX_NOTIFICATION_IDS).map(|_| Uuid::new_v4()).collect();
         assert!(
             change_summary(

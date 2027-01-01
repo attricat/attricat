@@ -237,7 +237,10 @@ Prevent feedback loops. If a handler writes catalog state, its derived event is
 `source_kind = "worker"` and its `source_name` is the handler name. Ignore an
 event with that source when processing it would recursively produce the same
 work. Apply a more specific provenance/causation guard as needed, but never
-assume delivery order alone breaks a loop.
+assume delivery order alone breaks a loop. Every event a handler causes,
+including those of extensions, keeps the triggering event's
+`workflow_causal_depth`, so a loop that passes through a workflow stops at the
+workflow depth limit. A loop between handlers alone has no such limit.
 
 ## Retry, dead letters, and retention
 
@@ -250,12 +253,12 @@ fifth failed attempt the delivery becomes `dead_letter`; its immutable
 reset `attempts`. It can therefore become a dead letter again on its next
 failure.
 
-Attricat currently has no automatic outbox or delivery retention/pruning job and
-no retention configuration. Keep PostgreSQL backups while events and delivery
-records are retained. Do not manually delete `domain_events`, `event_consumers`,
-or `event_deliveries`: their foreign keys and consumer watermarks are part of
-the delivery contract. Establish a tested archival/purge procedure before
-introducing retention.
+The [retention sweep](configuration.md) deletes events older than
+`DOMAIN_EVENT_RETENTION_DAYS` once every consumer has passed them and all their
+deliveries completed. An event with a dead-lettered delivery is kept until that
+delivery is replayed and completes, so unattended dead letters accumulate. Do
+not manually delete `domain_events`, `event_consumers`, or `event_deliveries`:
+their foreign keys and consumer watermarks are part of the delivery contract.
 
 ## Operator runbook
 

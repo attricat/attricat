@@ -257,7 +257,8 @@ pub(super) async fn authorize(
     // An invitee can have no membership yet, so acceptance deliberately skips
     // the active-membership policy while retaining normal credential validation.
     let accepting_invitation = matched == ACCEPT_INVITATION_ROUTE;
-    if let Some(policy) = policy::policy(request.method(), matched) {
+    let policy = policy::policy(request.method(), matched);
+    if let Some(policy) = policy {
         let (target_id, target_code) = policy::target(matched, path, policy.target);
         // File reads are authorized in their handlers after resolving active
         // file-to-record references. Other routes can authorize from the path.
@@ -318,7 +319,8 @@ pub(super) async fn authorize(
 
     let user_scoped_agent = matched.starts_with("/agent/");
     let principal = AuthenticatedPrincipal(principal, token_id);
-    let audit_context = audit::request_context(&request, principal);
+    let audit_context =
+        audit::request_context(&request, principal, policy.map(|policy| policy.permission));
     request.extensions_mut().insert(principal);
     request.extensions_mut().insert(ActiveWorkspace(workspace));
     let mut repository = state

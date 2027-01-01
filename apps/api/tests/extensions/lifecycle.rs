@@ -63,6 +63,23 @@ async fn sideload_installs_a_validated_local_archive(pool: sqlx::PgPool) {
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
+async fn an_archive_over_the_size_limit_is_refused_with_its_code(pool: sqlx::PgPool) {
+    let (base, server) =
+        start_server_with_object_store(pool, Arc::new(FakeObjectStore::available())).await;
+    let response = authenticated_client()
+        .post(format!("{base}/extensions/sideload"))
+        .header("content-type", "application/zstd")
+        .body(vec![0_u8; api::extensions::MAX_EXTENSION_ARCHIVE_BYTES + 1])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::PAYLOAD_TOO_LARGE);
+    let refusal: Value = response.json().await.unwrap();
+    assert_eq!(refusal["error"]["code"], "payload_too_large");
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
 async fn enabled_event_types_follow_authorized_consumption_contracts(pool: sqlx::PgPool) {
     let workspace = Uuid::from_u128(0x00000000000040008000000000000002);
     let repository = AttricatRepository::system(pool.clone()).for_workspace(workspace);
@@ -975,11 +992,9 @@ async fn an_unreadable_manifest_only_stops_its_own_extension(pool: sqlx::PgPool)
     assert!(repository.enabled_extension_event_types().await.is_ok());
 }
 
-/// Enabling an extension holds its dependencies until it commits, so one
-/// disabled meanwhile refuses the enable instead of leaving it enabled
-/// without its dependency.
-#[sqlx::test(migrator = "api::MIGRATOR")]
-async fn enabling_waits_for_a_concurrent_change_of_a_dependency(pool: sqlx::PgPool) {
+/// An enabled `acme.producer` and an installed `acme.consumer` that depends
+/// on its event contract and has every grant, but is not enabled yet.
+async fn producer_with_granted_consumer(pool: &sqlx::PgPool) -> AttricatRepository {
     let workspace = Uuid::from_u128(0x00000000000040008000000000000002);
     let repository = AttricatRepository::system(pool.clone()).for_workspace(workspace);
     let installer =
@@ -1017,6 +1032,31 @@ async fn enabling_waits_for_a_concurrent_change_of_a_dependency(pool: sqlx::PgPo
             .await
             .unwrap();
     }
+    repository
+}
+
+/// Returns once a query waits on a lock, or after a while if none does.
+async fn wait_for_a_blocked_query(pool: &sqlx::PgPool) {
+    for _ in 0..200 {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        if waiting {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+}
+
+/// Enabling an extension holds its dependencies until it commits, so one
+/// disabled meanwhile refuses the enable instead of leaving it enabled
+/// without its dependency.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn enabling_waits_for_a_concurrent_change_of_a_dependency(pool: sqlx::PgPool) {
+    let repository = producer_with_granted_consumer(&pool).await;
     // Hold the provider as a concurrent disable would, and disable it once
     // the enable waits on it (or after a while, if it does not wait).
     let mut concurrent = pool.begin().await.unwrap();
@@ -1030,18 +1070,7 @@ async fn enabling_waits_for_a_concurrent_change_of_a_dependency(pool: sqlx::PgPo
         let repository = repository.clone();
         async move { repository.enable_extension("acme.consumer").await }
     });
-    for _ in 0..200 {
-        let waiting: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')",
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        if waiting {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-    }
+    wait_for_a_blocked_query(&pool).await;
     sqlx::query("UPDATE extension_installations SET state = 'disabled' WHERE extension_id = 'acme.producer'")
         .execute(&mut *concurrent)
         .await
@@ -1049,4 +1078,58 @@ async fn enabling_waits_for_a_concurrent_change_of_a_dependency(pool: sqlx::PgPo
     concurrent.commit().await.unwrap();
     let refused = enable.await.unwrap().unwrap_err().to_string();
     assert!(refused.contains("is not enabled"), "{refused}");
+}
+
+/// An upgrade of a dependent keeps it enabled, so a dependency disabled
+/// meanwhile is still refused.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn disabling_a_dependency_sees_a_dependent_that_is_being_upgraded(pool: sqlx::PgPool) {
+    let repository = producer_with_granted_consumer(&pool).await;
+    repository.enable_extension("acme.consumer").await.unwrap();
+    // Swap the consumer's release as a concurrent upgrade would.
+    let mut concurrent = pool.begin().await.unwrap();
+    let release = Uuid::new_v4();
+    sqlx::query("INSERT INTO installed_extension_releases (id, workspace_id, extension_id, version, manifest, manifest_sha256, source) SELECT $1, workspace_id, extension_id, '9.0.0', manifest, manifest_sha256, source FROM installed_extension_releases WHERE extension_id = 'acme.consumer'")
+        .bind(release)
+        .execute(&mut *concurrent)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE extension_installations SET installed_release_id = $1 WHERE extension_id = 'acme.consumer'")
+        .bind(release)
+        .execute(&mut *concurrent)
+        .await
+        .unwrap();
+    let disable = tokio::spawn({
+        let repository = repository.clone();
+        async move { repository.disable_extension("acme.producer").await }
+    });
+    wait_for_a_blocked_query(&pool).await;
+    concurrent.commit().await.unwrap();
+    let refused = disable.await.unwrap().unwrap_err().to_string();
+    assert!(
+        refused.contains("disable dependent extensions"),
+        "{refused}"
+    );
+}
+
+/// Changing one extension does not wait for a change of another, so two
+/// changes at once cannot deadlock.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn disabling_an_extension_does_not_wait_for_an_unrelated_one(pool: sqlx::PgPool) {
+    let repository = producer_with_granted_consumer(&pool).await;
+    repository.enable_extension("acme.consumer").await.unwrap();
+    let mut concurrent = pool.begin().await.unwrap();
+    sqlx::query(
+        "SELECT 1 FROM extension_installations WHERE extension_id = 'acme.producer' FOR UPDATE",
+    )
+    .execute(&mut *concurrent)
+    .await
+    .unwrap();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        repository.disable_extension("acme.consumer"),
+    )
+    .await
+    .expect("the disable waited for another extension")
+    .unwrap();
 }

@@ -60,8 +60,7 @@ const hiddenColumnKinds: ReadonlySet<FieldKind> = new Set([
 const isSingleLink = (attribute: VisualAttribute) =>
   attribute.kind === fieldKinds.link &&
   attribute.targets.length === 1 &&
-  (attribute.cardinality ?? attributeCardinalities.one) ===
-    attributeCardinalities.one;
+  attribute.cardinality === attributeCardinalities.one;
 
 /**
  * Columns an Explorer table can show: the blueprint's attributes, then each

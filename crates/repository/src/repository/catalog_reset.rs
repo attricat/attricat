@@ -52,13 +52,12 @@ pub const CATALOG_RESET_AUDIT_KEY: &str = "catalog_reset";
 
 /// Task kinds whose subjects the reset deletes. Agent runs keep their
 /// envelopes: their conversations stay, and the next claimant settles them.
-const RESET_TASK_KINDS: [TaskKind; 7] = [
+const RESET_TASK_KINDS: [TaskKind; 6] = [
     TaskKind::EventDeliveryV1,
     TaskKind::WorkflowRunV1,
     TaskKind::RuleRunV1,
     TaskKind::BlueprintMigrationBatchV1,
     TaskKind::ExtensionOperationRunV1,
-    TaskKind::RecordImportV1,
     TaskKind::SolutionPackInstallV1,
 ];
 
@@ -160,7 +159,6 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
         ("record_channel_publications", Wiped),
         ("record_comments", Wiped),
         ("record_extension_annotation_revisions", Wiped),
-        ("record_imports", Wiped),
         ("record_movement_applications", Wiped),
         ("record_reusable_attribute_attachments", Wiped),
         ("record_status_transitions", Wiped),
@@ -215,6 +213,7 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
         ("workflow_runs", Wiped),
         ("workflow_schedule_states", Wiped),
         ("workflows", Wiped),
+        ("workspace_default_extensions", Kept),
         ("workspace_deletion_objects", Kept),
         ("workspace_deletion_users", Kept),
         ("workspace_deletions", Kept),
@@ -265,7 +264,6 @@ const WIPED_IN_ORDER: &[&str] = &[
     "record_movement_applications",
     "record_extension_annotation_revisions",
     "record_comments",
-    "record_imports",
     "record_channel_publications",
     "record_approvals",
     "record_status_transitions",

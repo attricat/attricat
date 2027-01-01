@@ -202,6 +202,16 @@ async fn conversation_search_paginates_and_manual_titles_win(pool: PgPool) {
         .await
         .unwrap();
     let client = authenticated_client();
+    // The limit counts characters, so letters of several bytes take one each.
+    for (length, status) in [(120, 200), (121, 422)] {
+        let response = client
+            .get(format!("{base_url}/agent/conversations/search"))
+            .query(&[("q", "ż".repeat(length))])
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status, "{length} characters");
+    }
     let first: Value = client
         .get(format!("{base_url}/agent/conversations/search?q=review"))
         .send()
@@ -246,6 +256,29 @@ async fn conversation_search_paginates_and_manual_titles_win(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(matching["items"][0]["id"], ids[0].to_string());
+    // Text is matched as it was written, not as stored JSON escapes it.
+    repository
+        .append_conversation_message(ids[0], None, "user", json!("the \"XL\" size\\fit"))
+        .await
+        .unwrap();
+    for (query, found) in [("\"xl\" SIZE\\fit", 1), ("\\\"xl", 0), ("fit\"", 0)] {
+        let matching: Value = client
+            .get(format!("{base_url}/agent/conversations/search"))
+            .query(&[("q", query)])
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(
+            matching["items"].as_array().unwrap().len(),
+            found,
+            "{query}"
+        );
+    }
     assert!(
         repository
             .set_generated_conversation_title(ids[0], "Sizing research")
@@ -444,5 +477,30 @@ async fn conversation_detail_reports_a_read_only_agent(pool: PgPool) {
         .unwrap();
     assert_eq!(detail["read_only"], json!(true));
     assert_eq!(detail["title"], json!("demo"));
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn text_the_database_cannot_store_is_the_callers_mistake(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    // Once in a text column, once inside stored JSON.
+    let title = client
+        .post(format!("{base_url}/agent/conversations"))
+        .json(&json!({"title": "a\0b"}))
+        .send()
+        .await
+        .unwrap();
+    let context = client
+        .post(format!("{base_url}/contexts"))
+        .json(&json!({"code": "nul_data", "data": {"note": "a\0b"}}))
+        .send()
+        .await
+        .unwrap();
+    for response in [title, context] {
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let body: Value = response.json().await.unwrap();
+        assert_eq!(body["error"]["code"], "invalid_input");
+    }
     server.abort();
 }

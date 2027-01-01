@@ -56,7 +56,10 @@ const MAX_OPAQUE_TOKEN_BYTES: usize = 128;
 /// The longest provider error code an OAuth callback keeps.
 const MAX_PROVIDER_ERROR_BYTES: usize = 64;
 
-fn installed_manifest(value: &Value) -> Result<Manifest, ApiError> {
+const EXTENSION_UNAVAILABLE: &str = "the extension must be enabled and fully granted";
+
+/// The manifest an installation stores, unless this version can't read it.
+pub(super) fn installed_manifest(value: &Value) -> Result<Manifest, ApiError> {
     serde::Deserialize::deserialize(value)
         .map_err(|_| ApiError::invalid_input("installed extension manifest is invalid".into()))
 }
@@ -70,7 +73,7 @@ async fn runtime_installation(
     repository
         .runtime_extension_installation(extension_id, installed.installed_release_id)
         .await?
-        .ok_or_else(|| ApiError::conflict("the extension must be enabled and fully granted"))
+        .ok_or_else(|| ApiError::conflict(EXTENSION_UNAVAILABLE))
 }
 
 fn token_error(error: TokenError) -> ApiError {
@@ -597,7 +600,7 @@ pub(super) async fn update_connection(
                 .map_err(|error| ApiError::invalid_input(error.to_string()))?;
         }
     }
-    Ok(Json(
+    Ok(Json(with_redirect_uri(
         repository
             .update_extension_connection(
                 &extension_id,
@@ -618,7 +621,7 @@ pub(super) async fn update_connection(
                 },
             )
             .await?,
-    ))
+    )))
 }
 
 pub(super) async fn delete_connection(
@@ -640,11 +643,11 @@ pub(super) async fn start_device_authorization(
     ApiPath((extension_id, connection)): ApiPath<(String, String)>,
 ) -> Result<Json<ExtensionConnection>, ApiError> {
     let installation = runtime_installation(&repository, &extension_id).await?;
-    Ok(Json(
+    Ok(Json(with_redirect_uri(
         connections::start_device_authorization(&repository, &installation, &connection)
             .await
             .map_err(token_error)?,
-    ))
+    )))
 }
 
 pub(super) async fn poll_device_authorization(
@@ -652,11 +655,11 @@ pub(super) async fn poll_device_authorization(
     ApiPath((extension_id, connection)): ApiPath<(String, String)>,
 ) -> Result<Json<ExtensionConnection>, ApiError> {
     let installation = runtime_installation(&repository, &extension_id).await?;
-    Ok(Json(
+    Ok(Json(with_redirect_uri(
         connections::poll_device_authorization(&repository, &installation, &connection)
             .await
             .map_err(token_error)?,
-    ))
+    )))
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -679,7 +682,7 @@ pub(super) async fn exchange_authorization_code(
         bounded_text(verifier, "code_verifier")?;
     }
     let installation = runtime_installation(&repository, &extension_id).await?;
-    Ok(Json(
+    Ok(Json(with_redirect_uri(
         connections::exchange_authorization_code(
             &repository,
             &installation,
@@ -690,7 +693,7 @@ pub(super) async fn exchange_authorization_code(
         )
         .await
         .map_err(token_error)?,
-    ))
+    )))
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -827,9 +830,13 @@ pub(super) async fn oauth_callback(
         .code
         .as_deref()
         .filter(|code| !code.is_empty() && code.len() <= MAX_CONNECTION_TEXT_BYTES);
-    let failure = match (code, query.error.as_deref()) {
-        (Some(code), None) => match runtime_installation(&repository, &extension_id).await {
-            Ok(installation) => match connections::complete_browser_authorization(
+    let installation = match runtime_installation(&repository, &extension_id).await {
+        Err(error) if error.status().is_server_error() => return Err(error),
+        installation => installation.ok(),
+    };
+    let failure = match (code, query.error.as_deref(), installation) {
+        (Some(code), None, Some(installation)) => {
+            match connections::complete_browser_authorization(
                 &repository,
                 &installation,
                 &connection,
@@ -852,10 +859,9 @@ pub(super) async fn oauth_callback(
                     return redirect(None, None, AUTHORIZATION_EXPIRED).map(RedirectResponse);
                 }
                 Err(error) => error.to_string(),
-            },
-            Err(_) => "the extension must be enabled and fully granted".to_owned(),
-        },
-        (_, error) => {
+            }
+        }
+        (code, error, _) => {
             // The request is used up either way, so a replayed redirect
             // cannot complete it later. Another session's request stays.
             if repository
@@ -865,16 +871,20 @@ pub(super) async fn oauth_callback(
             {
                 return redirect(None, None, AUTHORIZATION_EXPIRED).map(RedirectResponse);
             }
-            // Only a short, plain error code from the provider is kept.
-            let reason = error
-                .filter(|error| {
-                    error.len() <= MAX_PROVIDER_ERROR_BYTES
-                        && error
-                            .bytes()
-                            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-                })
-                .unwrap_or("invalid_response");
-            format!("the provider did not authorize the app ({reason})")
+            if code.is_some() && error.is_none() {
+                EXTENSION_UNAVAILABLE.to_owned()
+            } else {
+                // Only a short, plain error code from the provider is kept.
+                let reason = error
+                    .filter(|error| {
+                        error.len() <= MAX_PROVIDER_ERROR_BYTES
+                            && error
+                                .bytes()
+                                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+                    })
+                    .unwrap_or("invalid_response");
+                format!("the provider did not authorize the app ({reason})")
+            }
         }
     };
     repository
@@ -892,11 +902,11 @@ pub(super) async fn test_connection(
     connections::access_token(&repository, &installation, &connection)
         .await
         .map_err(token_error)?;
-    Ok(Json(
+    Ok(Json(with_redirect_uri(
         repository
             .extension_connection(&extension_id, &connection)
             .await?,
-    ))
+    )))
 }
 
 // ---- request budgets ------------------------------------------------------
@@ -1136,8 +1146,7 @@ pub(super) async fn preview_export(
     if let Some(connection) = &input.connection {
         let found = repository
             .extension_connection(&extension_id, connection)
-            .await
-            .map_err(|_| ApiError::not_found("extension connection"))?;
+            .await?;
         if export
             .connection
             .as_ref()

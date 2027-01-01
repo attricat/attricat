@@ -714,15 +714,19 @@ impl AttricatRepository {
     }
 
     /// Prevent lifecycle changes that would leave another enabled installation
-    /// with an unsatisfied declared dependency. Lock the candidate rows as part
-    /// of the same transaction so concurrent lifecycle changes serialize.
+    /// with an unsatisfied declared dependency. The caller holds the
+    /// dependency's own row, which enabling a dependent share-locks, so none
+    /// can appear before the transaction ends. The dependents' rows are not
+    /// locked: two changes at once could deadlock, and a locking read would
+    /// miss one whose upgrade it waited for (see
+    /// [`lock_installation_for_share`]).
     pub(super) async fn ensure_no_enabled_dependents(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         dependency_id: &str,
     ) -> Result<(), RepositoryError> {
         let rows: Vec<(String, Value)> = sqlx::query_as(
-            "SELECT i.extension_id, r.manifest FROM extension_installations i JOIN installed_extension_releases r ON r.id = i.installed_release_id WHERE i.workspace_id = $1 AND i.state = 'enabled' FOR UPDATE OF i",
+            "SELECT i.extension_id, r.manifest FROM extension_installations i JOIN installed_extension_releases r ON r.id = i.installed_release_id WHERE i.workspace_id = $1 AND i.state = 'enabled'",
         )
         .bind(self.workspace_id())
         .fetch_all(&mut **transaction)

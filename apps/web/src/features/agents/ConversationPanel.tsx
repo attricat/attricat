@@ -9,7 +9,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box } from '@mui/material';
 import { decideApproval, sendMessage } from './api';
 import { activeRunStatuses, thinkingRunStatuses } from './constants';
-import { ConversationComposer } from './ConversationComposer';
+import {
+  ConversationComposer,
+  type PrepareConversation,
+} from './ConversationComposer';
 import { ConversationTranscript } from './ConversationTranscript';
 import {
   conversationApprovalsOptions,
@@ -148,6 +151,7 @@ export const StartConversationPanel = ({
   draft,
   empty,
   onStarted,
+  prepareConversation,
   settings,
   surface,
 }: {
@@ -156,6 +160,7 @@ export const StartConversationPanel = ({
   /** Shown above the composer until the first message is sent. */
   empty: ReactNode;
   onStarted: (conversationId: string) => void;
+  prepareConversation?: PrepareConversation;
   /** Controls shown just above the message box. */
   settings?: ReactNode;
   surface?: ComponentProps<typeof ConversationComposer>['surface'];
@@ -180,6 +185,7 @@ export const StartConversationPanel = ({
         createConversation={createConversation}
         onSendingChange={setIsSending}
         onSent={onStarted}
+        prepareConversation={prepareConversation}
         sendDraft={draftSender(draft)}
         settings={settings}
         surface={surface}

@@ -450,6 +450,7 @@ impl AttricatRepository {
                 )),
                 Err(
                     ObjectStoreError::Unavailable
+                    | ObjectStoreError::UntrustedCertificate
                     | ObjectStoreError::TimedOut(_)
                     | ObjectStoreError::Operation(_),
                 ) => Some(false),

@@ -180,7 +180,7 @@ impl AttricatRepository {
     /// change, audit events and domain events, in operation order.
     pub(super) async fn flush_batch_memo(
         &self,
-        transaction: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+        transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     ) -> Result<(), RepositoryError> {
         let Some(memo) = self.batch_memo() else {
             return Ok(());

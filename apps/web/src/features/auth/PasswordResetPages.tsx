@@ -123,7 +123,14 @@ export const PasswordResetConfirmationPage = ({
       ) : (
         <>
           {account.data && <AccountUsernameField email={account.data.email} />}
-          <form.Field name="password">
+          <form.Field
+            listeners={{
+              // A mismatch shown on the confirmation may be gone now.
+              onChange: ({ fieldApi }) =>
+                void fieldApi.form.validateField('confirmPassword', 'change'),
+            }}
+            name="password"
+          >
             {(field) => (
               <TextField
                 autoComplete="new-password"

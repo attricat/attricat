@@ -25,15 +25,23 @@ use crate::repository::{
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(super) enum Section {
     Readme,
-    Table { table: Table },
+    Table {
+        table: Table,
+    },
     BlueprintDefinitions,
-    Records { blueprint_id: Uuid, code: String },
+    Records {
+        blueprint_id: Uuid,
+        code: String,
+    },
     ValueHistory,
-    Csv { blueprint_id: Uuid, code: String },
     FileIndex,
     Files,
     Manifest,
     CentralDirectory,
+    /// A section an earlier version of Attricat planned and this one no longer
+    /// writes, in an export that was running during the upgrade.
+    #[serde(other)]
+    Retired,
 }
 
 /// The JSON Lines files read with one query each.
@@ -241,12 +249,6 @@ pub(super) fn records_path(code: &str, part: u32) -> String {
         0 | 1 => format!("records/{}.jsonl", safe_name(code)),
         part => format!("records/{}-{part}.jsonl", safe_name(code)),
     }
-}
-
-/// Where a blueprint's `part`th CSV file goes, counting from 1.
-pub(super) fn csv_path(code: &str, part: u32) -> String {
-    let code = safe_name(code);
-    format!("csv/{code}/{code}-{part:04}.csv")
 }
 
 /// Where a stored file goes.
@@ -692,7 +694,6 @@ mod tests {
         );
         assert_eq!(records_path("product", 1), "records/product.jsonl");
         assert_eq!(records_path("product", 3), "records/product-3.jsonl");
-        assert_eq!(csv_path("product", 2), "csv/product/product-0002.csv");
     }
 
     #[test]

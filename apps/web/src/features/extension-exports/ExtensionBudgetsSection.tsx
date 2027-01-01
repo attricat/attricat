@@ -17,6 +17,7 @@ import { clearBudget, listBudgets, setBudget } from './api';
 import { extensionExportQueryKeys } from './queryKeys';
 import type { HostPermissionBudget } from './schemas';
 import { ActionsHeaderCell } from '../../components/ActionsHeaderCell';
+import { isUnavailable } from '../../api/queryRetries';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { EmptyValue } from '../../components/EmptyValue';
 
@@ -59,6 +60,16 @@ const BudgetRow = ({
       return refresh();
     },
   });
+  // Each mutation keeps its last failure, so clear the other one's before
+  // one runs and only the newest failure is shown.
+  const lower = () => {
+    reset.reset();
+    save.mutate();
+  };
+  const restoreDeclared = () => {
+    save.reset();
+    reset.mutate();
+  };
   const describe = (limit: { requests: number; per_seconds: number }) =>
     t('extensionExports.budgetRate', {
       requests: limit.requests,
@@ -82,7 +93,7 @@ const BudgetRow = ({
             spacing={1}
             onSubmit={(event) => {
               event.preventDefault();
-              save.mutate();
+              lower();
             }}
           >
             <TextField
@@ -101,7 +112,7 @@ const BudgetRow = ({
               {t('extensionExports.lower')}
             </Button>
             {budget.lowered && (
-              <Button disabled={reset.isPending} onClick={() => reset.mutate()}>
+              <Button disabled={reset.isPending} onClick={restoreDeclared}>
                 {t('extensionExports.resetBudget')}
               </Button>
             )}
@@ -125,7 +136,7 @@ export const ExtensionBudgetsSection = ({
     queryKey: extensionExportQueryKeys.budgets(extensionId),
     queryFn: () => listBudgets(extensionId),
   });
-  if (budgets.isError) return <ApiErrorAlert error={budgets.error} />;
+  if (isUnavailable(budgets)) return <ApiErrorAlert error={budgets.error} />;
   if (!budgets.data?.length) return null;
   return (
     <Paper sx={{ p: 4 }}>

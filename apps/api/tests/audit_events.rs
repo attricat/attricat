@@ -58,6 +58,59 @@ async fn attricat_mutation_creates_a_redacted_audit_event(pool: sqlx::PgPool) {
     server.abort();
 }
 
+/// The permission an event names is the one the route's policy asked for.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn an_audit_event_names_the_permission_that_allowed_it(pool: sqlx::PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let blueprint = support::create_blueprint(
+        &client,
+        &base_url,
+        "format_version: 1\ncode: audit_scope\nname: Audit scope\nkind: record\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\nattributes:\n  - code: title\n    value_type: string",
+    )
+    .await;
+    let id = blueprint["blueprint"]["id"].as_str().unwrap();
+    let permission = |name: &str| support::json!({ "permission": name });
+    for (request, expected) in [
+        (
+            client.post(format!("{base_url}/blueprints/{id}/archive")),
+            permission("blueprints.publish"),
+        ),
+        (
+            client.post(format!("{base_url}/workspace/teams")).json(
+                &support::json!({ "code": "auditors", "name": "Auditors", "member_user_ids": [] }),
+            ),
+            permission("members.manage"),
+        ),
+        // An account's own data needs a membership and no permission.
+        (
+            client
+                .put(format!("{base_url}/auth/display-name"))
+                .json(&support::json!({ "display_name": "Audited Person" })),
+            support::json!({ "type": "workspace" }),
+        ),
+    ] {
+        let request_id = Uuid::new_v4();
+        let response = request
+            .header("x-request-id", request_id.to_string())
+            .send()
+            .await
+            .unwrap();
+        let status = response.status();
+        let body = response.text().await.unwrap();
+        assert!(status.is_success(), "{status}: {body}");
+        let scopes: Vec<support::Value> = sqlx::query_scalar(
+            "SELECT DISTINCT authorization_scope FROM audit_events WHERE request_id = $1",
+        )
+        .bind(request_id)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(scopes, [expected]);
+    }
+    server.abort();
+}
+
 async fn completed_provider() -> &'static str {
     "data: {\"choices\":[{\"delta\":{\"content\":\"Done\"}}]}\n\ndata: [DONE]\n\n"
 }

@@ -377,6 +377,17 @@ describe('RelationshipField with several targets', () => {
     expect(onChange).toHaveBeenLastCalledWith(`${firstId}, ${createdId}`);
   });
 
+  it('keeps an existing record chosen while creating linked once', async () => {
+    const onChange = renderField(many, `${firstId}, ${createdId}`);
+    const user = userEvent.setup();
+    await user.type(combobox(), 'Ada');
+    await user.click(
+      await screen.findByRole('option', { name: 'Create “Ada”…' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(onChange).toHaveBeenLastCalledWith(`${firstId}, ${createdId}`);
+  });
+
   it('adds the records chosen in an Explorer tab, each once', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
     const onChange = renderField(many, firstId);

@@ -1,16 +1,17 @@
-//! Database round trips of bulk record writes: record batches and CSV
-//! imports. A batch loads what its operations share once, so its cost per
+//! Database round trips of bulk record writes: record batches and
+//! extension imports. A batch loads what its operations share once, so its cost per
 //! record stays bounded however many records it writes.
 //!
 //! Counts come from the SQL timing layer (one per completed statement,
 //! including `BEGIN`, `COMMIT` and savepoints), in a round-trip scope around
-//! the calls `POST /records/batch` and the import worker make. Run with
+//! the calls `POST /records/batch` and `blueprint-records.write` make. Run with
 //! `--nocapture` to see them.
 
 use api::{
     attricat_service::AttricatMutationService,
+    extensions::InteractiveScope,
     model::RecordBatchRequest,
-    repository::{AttricatRepository, AuditContext, WorkspaceGenerations},
+    repository::{AttricatRepository, AuditContext, InteractiveRunScope, WorkspaceGenerations},
     round_trips,
     telemetry::{LogFormat, init_tracing},
 };
@@ -330,54 +331,43 @@ async fn enable_workflow(client: &Client, base_url: &str) {
     }
 }
 
-/// Uploads, previews and imports `csv`, and returns the statements the
-/// import phase issued.
-async fn import(client: &Client, base_url: &str, pool: &PgPool, csv: String) -> u64 {
-    let upload = expect_status(
-        client
-            .post(format!("{base_url}/record-imports"))
-            .query(&[("blueprint", "bw_plain"), ("file_name", "plain.csv")])
-            .body(csv)
-            .send()
+/// Creates [`BATCH`] plain records from `first` on as an extension's import
+/// writes them, and returns the statements it issued.
+async fn import(writer: &Writer, blueprint: (Uuid, i64), first: usize) -> u64 {
+    let scope = InteractiveRunScope {
+        actor: api::repository::AuthorizationActor {
+            user_id: writer.user_id,
+            token_id: Some(writer.token_id),
+        },
+        scope: InteractiveScope::Blueprint,
+        record_ids: Vec::new(),
+        blueprint_id: blueprint.0,
+        blueprint_version: blueprint.1,
+        context_id: None,
+    };
+    let repository = AttricatRepository::system(writer.pool.clone())
+        .for_workspace(bootstrap_workspace_id())
+        .for_interactive_run("acme.imports", Uuid::new_v4(), &scope);
+    let (_, statements) = round_trips::measure("test:import", async {
+        let rows: Vec<Value> = (first..first + BATCH)
+            .map(|index| {
+                json!({ "key": index.to_string(), "values": [
+                        { "attribute_code": "code", "value": format!("P-{index}") },
+                        { "attribute_code": "name", "value": format!("Plain {index}") },
+                        { "attribute_code": "price", "value": index as f64 / 2.0 },
+                    ] })
+            })
+            .collect();
+        let write = json!({ "batch_key": format!("run:{first}"), "rows": rows });
+        let outcomes = repository
+            .write_blueprint_records(&scope, serde_json::from_value(write).unwrap())
             .await
-            .unwrap(),
-        StatusCode::CREATED,
-    )
+            .unwrap();
+        assert!(outcomes.iter().all(|outcome| outcome.error.is_none()));
+        ((), round_trips::current_round_trips().unwrap())
+    })
     .await;
-    let id = upload["id"].as_str().unwrap();
-    expect_status(
-        client
-            .post(format!("{base_url}/record-imports/{id}/preview"))
-            .json(&json!({ "mapping": upload["suggested_mapping"] }))
-            .send()
-            .await
-            .unwrap(),
-        StatusCode::ACCEPTED,
-    )
-    .await;
-    run_import_tasks(pool).await;
-    expect_status(
-        client
-            .post(format!("{base_url}/record-imports/{id}/start"))
-            .send()
-            .await
-            .unwrap(),
-        StatusCode::ACCEPTED,
-    )
-    .await;
-    let statements = run_import_tasks(pool).await;
-    let done = get_json(client, format!("{base_url}/record-imports/{id}")).await;
-    assert_eq!(done["status"], "completed", "{done}");
-    assert_eq!(done["created_count"], BATCH, "{done}");
     statements
-}
-
-fn plain_csv(first: usize) -> String {
-    let mut csv = "Code,Name,Price\n".to_owned();
-    for index in first..first + BATCH {
-        csv.push_str(&format!("P-{index},Plain {index},{}\n", index as f64 / 2.0));
-    }
-    csv
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
@@ -396,9 +386,10 @@ async fn bulk_writes_cost_a_bounded_number_of_round_trips_per_record(pool: PgPoo
     );
     let (base_url, server) = start_server(pool.clone()).await;
     let owner = authenticated_client();
-    for definition in [CATEGORY, ITEM, RECEIPT, LINE, PLAIN] {
+    for definition in [CATEGORY, ITEM, RECEIPT, LINE] {
         create_blueprint(&owner, &base_url, definition).await;
     }
+    let plain = create_blueprint(&owner, &base_url, PLAIN).await;
     enable_workflow(&owner, &base_url).await;
     let writer = writer(&owner, &base_url, &pool).await;
     let (categories, _) = writer
@@ -474,12 +465,15 @@ async fn bulk_writes_cost_a_bounded_number_of_round_trips_per_record(pool: PgPoo
         .map(|value| value["value"].as_f64().unwrap());
     assert_eq!(on_hand, Some(3.0), "{first}");
 
-    import(&owner, &base_url, &pool, plain_csv(0)).await;
-    let import_round_trips =
-        import(&owner, &base_url, &pool, plain_csv(BATCH)).await as f64 / BATCH as f64;
+    let plain = (
+        plain["blueprint"]["id"].as_str().unwrap().parse().unwrap(),
+        plain["blueprint"]["version"].as_i64().unwrap(),
+    );
+    import(&writer, plain, 0).await;
+    let import_round_trips = import(&writer, plain, BATCH).await as f64 / BATCH as f64;
 
     println!(
-        "round trips per record in a {BATCH}-record batch: item create {create_round_trips:.1}, item update {update_round_trips:.1}, receipt with lines {receipt_round_trips:.1}, CSV import {import_round_trips:.1}"
+        "round trips per record in a {BATCH}-record batch: item create {create_round_trips:.1}, item update {update_round_trips:.1}, receipt with lines {receipt_round_trips:.1}, extension import {import_round_trips:.1}"
     );
     assert!(
         create_round_trips <= MAX_ITEM_CREATE_ROUND_TRIPS,
@@ -495,7 +489,7 @@ async fn bulk_writes_cost_a_bounded_number_of_round_trips_per_record(pool: PgPoo
     );
     assert!(
         import_round_trips <= MAX_IMPORT_ROUND_TRIPS,
-        "CSV import: {import_round_trips:.1} round trips per record"
+        "extension import: {import_round_trips:.1} round trips per record"
     );
     server.abort();
 }

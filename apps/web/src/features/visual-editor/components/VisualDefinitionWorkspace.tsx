@@ -1,6 +1,8 @@
 import { Box, Stack } from '@mui/material';
 import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useLatestCallback } from '../../../components/useLatestCallback';
 import {
   definitionEditorHeight,
   definitionSplitBreakpoint,
@@ -52,6 +54,7 @@ export const VisualDefinitionWorkspace = ({
   const { t } = useTranslation();
   const ownLayout = useDefinitionLayout();
   const layout = sharedLayout ?? ownLayout;
+  const saveLatest = useLatestCallback(onSave);
   return (
     <Box
       onKeyDown={(event) => {
@@ -60,10 +63,13 @@ export const VisualDefinitionWorkspace = ({
           (event.ctrlKey || event.metaKey)
         ) {
           event.preventDefault();
-          // A field that commits on blur keeps its value for the save.
-          if (document.activeElement instanceof HTMLElement)
-            document.activeElement.blur();
-          onSave();
+          // A field that commits on blur does so first, and the save is the
+          // one rendered with what it committed.
+          flushSync(() => {
+            if (document.activeElement instanceof HTMLElement)
+              document.activeElement.blur();
+          });
+          saveLatest();
         }
       }}
       sx={{ mt: 3 }}

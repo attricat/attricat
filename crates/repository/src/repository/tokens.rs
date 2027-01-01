@@ -6,7 +6,8 @@ use attricat_domain::permissions::Permission;
 
 /// Byte length of the digests stored in place of secret tokens.
 pub(super) const TOKEN_DIGEST_BYTES: usize = 32;
-const MAX_TOKEN_LABEL_BYTES: usize = 120;
+/// The longest label of a personal API token.
+pub const MAX_TOKEN_LABEL_CHARS: usize = 120;
 
 #[derive(Debug, sqlx::FromRow)]
 pub struct PersonalApiToken {
@@ -66,7 +67,7 @@ impl AttricatRepository {
     ) -> Result<(), RepositoryError> {
         if label.trim() != label
             || label.is_empty()
-            || label.len() > MAX_TOKEN_LABEL_BYTES
+            || label.chars().count() > MAX_TOKEN_LABEL_CHARS
             || digest.len() != TOKEN_DIGEST_BYTES
             || permissions.is_empty()
         {

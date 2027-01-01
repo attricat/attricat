@@ -598,7 +598,9 @@ impl AttricatRepository {
         history_id: Uuid,
         expected_updated_at: Option<DateTime<Utc>>,
     ) -> Result<AttributeValue, RepositoryError> {
+        // Movements a restored status applies update other records too.
         self.for_transition_operation(TransitionOperation::HistoryRestore)
+            .tracking_record_mutations()
             .write_restored_value(record_id, history_id, expected_updated_at)
             .await
     }

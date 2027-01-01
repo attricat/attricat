@@ -91,6 +91,27 @@ impl AttricatRepository {
         .ok_or(RepositoryError::NotFound("record"))
     }
 
+    /// [`Self::lock_record`] for several records in one query, in ID order.
+    pub(in super::super) async fn lock_records(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        record_ids: &BTreeSet<Uuid>,
+    ) -> Result<(), RepositoryError> {
+        self.share_record_writes(transaction).await?;
+        let ids: Vec<Uuid> = record_ids.iter().copied().collect();
+        let locked: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM records WHERE id = ANY($1) AND workspace_id = $2 AND deleted_at IS NULL ORDER BY id FOR UPDATE",
+        )
+        .bind(&ids)
+        .bind(self.workspace_id.0)
+        .fetch_all(&mut **transaction)
+        .await?;
+        if locked.len() != ids.len() {
+            return Err(RepositoryError::NotFound("record"));
+        }
+        Ok(())
+    }
+
     /// [`Self::lock_record`] and the workspace's generations as this
     /// transaction sees them, in one query.
     pub(in super::super) async fn lock_record_with_generations(

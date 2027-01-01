@@ -127,6 +127,7 @@ export const definitionKeys = {
   allowedMimeGroups: 'allowed_mime_groups',
   attributes: attributesKey,
   cardinality: 'cardinality',
+  hierarchy: 'hierarchy',
   code: codeKey,
   defaultValue: 'default_value',
   description: 'description',

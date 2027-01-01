@@ -52,6 +52,7 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `default_context_protected` | 422 | Kontekstu domyślnego nie można zmienić ani usunąć. |
 | `default_context_only` | 422 | Atrybut można zapisywać tylko w kontekście domyślnym. |
 | `context_cycle` | 422 | Kontekst nie może stać się własnym potomkiem. |
+| `context_move_too_large` | 422 | Obszar roboczy ma więcej rekordów, niż można sprawdzić przy przenoszeniu kontekstu. `details.max` to limit. |
 | `context_in_use` | 422 | Nie można usunąć kontekstu, który ma potomków, wartości lub wykonania rozszerzeń. |
 | `invalid_blueprint_definition` | 422 | YAML schematu się nie kompiluje. Komunikat podaje przyczynę. |
 | `attribute_value_schema_mismatch` | 422 | Wartość nie spełnia `value_schema` swojego atrybutu. |
@@ -113,6 +114,7 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `transition_conditions_unmet` | 422 | Warunki przejścia statusu nie są spełnione. |
 | `rule_violation` | 422 | Po zapisie rekord naruszałby egzekwowaną regułę. |
 | `publication_checks_failed` | 422 | Kontrole wymagane przez kanał nie przechodzą. `details.context` to kod kanału. |
+| `bulk_publish_too_large` | 422 | Rewizja schematu ma więcej rekordów, niż można opublikować jednym żądaniem. `details.max` to limit. |
 | `invalid_rule_definition` | 422 | YAML reguły jest nieprawidłowy lub nie pasuje do najnowszej opublikowanej rewizji jej schematu. |
 | `blueprint_not_published` | 422 | Schemat nie ma jeszcze opublikowanej rewizji, na przykład przy tworzeniu dla niego reguły. |
 | `blueprint_archived` | 409 | Schemat jest zarchiwizowany: nie przyjmuje nowych rekordów, a nowa rewizja nie może się z nim łączyć ani być właścicielem jego rekordów. `details.blueprint` to jego kod. Najpierw go przywróć. |
@@ -157,7 +159,7 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | --- | --- |
 | [Schematy](/reference/api-operations/operations/tags/blueprints/) | Schematy, rewizje, liczniki, migracje rekordów i atrybuty wielokrotnego użytku. |
 | [Rekordy](/reference/api-operations/operations/tags/records/) | Rekordy z wartościami, relacjami, historią, statusami i komentarzami oraz zmiany wsadowe. |
-| [Wyszukiwanie i CSV](/reference/api-operations/operations/tags/search-and-csv/) | Wyszukiwanie rekordów, fasety, zapisane wyszukiwania oraz import i eksport CSV. |
+| [Wyszukiwanie](/reference/api-operations/operations/tags/search/) | Wyszukiwanie rekordów, fasety i zapisane wyszukiwania. |
 | [Pliki](/reference/api-operations/operations/tags/files/) | Przesyłanie, pobieranie i blokady retencji. |
 | [Konteksty i publikacja](/reference/api-operations/operations/tags/contexts-and-publication/) | Konteksty, kanały publikacji i publikowanie rekordów. |
 | [Reguły](/reference/api-operations/operations/tags/rules/) | Reguły, ich uruchomienia i ustalenia. |

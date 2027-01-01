@@ -201,16 +201,17 @@ impl AttricatRepository {
         .fetch_optional(&mut *transaction)
         .await?
         .ok_or(RepositoryError::NotFound("team"))?;
-        if let Some(member_user_ids) = member_user_ids {
-            self.replace_team_members(&mut transaction, id, member_user_ids)
-                .await?;
-        }
         if name.is_some() || member_user_ids.is_some() {
             sqlx::query("UPDATE teams SET name = COALESCE(btrim($3), name), updated_at = now() WHERE workspace_id = $1 AND id = $2")
                 .bind(self.workspace_id.0)
                 .bind(id)
                 .bind(name)
                 .execute(&mut *transaction)
+                .await?;
+        }
+        // After the rename, so people added are told the team's new name.
+        if let Some(member_user_ids) = member_user_ids {
+            self.replace_team_members(&mut transaction, id, member_user_ids)
                 .await?;
         }
         let team = Self::team_on(&mut transaction, self.workspace_id.0, id).await?;

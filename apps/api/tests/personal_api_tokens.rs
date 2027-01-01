@@ -523,3 +523,36 @@ async fn revoking_a_token_revokes_the_tokens_it_issued(pool: PgPool) {
     assert_eq!(reads(&unrelated["secret"]).await, StatusCode::OK);
     server.abort();
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_token_label_must_have_a_valid_length(pool: PgPool) {
+    let (base_url, server) = start_server(pool).await;
+    let owner = authenticated_client();
+    let longest = "a".repeat(120);
+    issue_token(&owner, &base_url, &longest, &["blueprints.read"]).await;
+    for label in ["", " ", &format!("{longest}a")] {
+        let refused = owner
+            .post(format!("{base_url}/personal-access-tokens"))
+            .json(&json!({ "label": label, "permissions": ["blueprints.read"] }))
+            .send()
+            .await
+            .unwrap();
+        assert_ne!(refused.status(), StatusCode::NOT_FOUND, "{label:?}");
+        let body: Value = refused.json().await.unwrap();
+        assert_eq!(body["error"]["details"]["field"], "label", "{body}");
+    }
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_token_needs_a_permission(pool: PgPool) {
+    let (base_url, server) = start_server(pool).await;
+    let refused = authenticated_client()
+        .post(format!("{base_url}/personal-access-tokens"))
+        .json(&json!({ "label": "empty", "permissions": [] }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    server.abort();
+}

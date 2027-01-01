@@ -20,9 +20,9 @@ pub(in super::super) async fn stored_object_body(
         .get_stream(key)
         .await
         .map_err(|error| match error {
-            ObjectStoreError::Unavailable | ObjectStoreError::TimedOut(_) => {
-                ApiError::service_unavailable(unavailable)
-            }
+            ObjectStoreError::Unavailable
+            | ObjectStoreError::UntrustedCertificate
+            | ObjectStoreError::TimedOut(_) => ApiError::service_unavailable(unavailable),
             ObjectStoreError::NotFound | ObjectStoreError::Operation(_) => {
                 ApiError::internal(unreadable)
             }
@@ -75,7 +75,7 @@ pub(in super::super) async fn dev_artifact(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
-    bundle: Bytes,
+    ApiBytes(bundle): ApiBytes,
 ) -> Result<NoContent, ApiError> {
     if !state.devtools_enabled {
         return Err(ApiError::not_found("extension development build"));
@@ -126,7 +126,7 @@ pub(in super::super) async fn dev_server_artifact(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
-    component: Bytes,
+    ApiBytes(component): ApiBytes,
 ) -> Result<NoContent, ApiError> {
     if !state.devtools_enabled {
         return Err(ApiError::not_found("extension development build"));

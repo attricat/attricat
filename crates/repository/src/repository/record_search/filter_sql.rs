@@ -433,9 +433,9 @@ pub(super) fn text_term_value_matches(
     format!("({contains} OR (term_attribute.tags ? '{FUZZY_SEARCH_TAG}' AND {similar}))")
 }
 
-/// A text term's path from level `start`, walked backwards from the matching values
-/// or listed IDs. PostgreSQL can't estimate a pattern, so left to choose it would
-/// start from the far larger set of edges.
+/// A text term's path from level `start`, walked backwards from the matching
+/// values. PostgreSQL can't estimate a pattern, so left to choose it would start
+/// from the far larger set of edges. Terms on listed IDs don't come here.
 pub(super) fn text_term_from_matches(
     term: &ResolvedTextTerm,
     start: usize,
@@ -443,24 +443,20 @@ pub(super) fn text_term_from_matches(
     parameter: usize,
 ) -> String {
     let parameters = TextTermParameters::new(parameter);
-    let matches = if term.ids.is_some() {
-        format!("SELECT unnest(${}::uuid[]) AS record_id", parameters.ids)
-    } else {
-        format!(
-            "SELECT term_value.record_id FROM records term_record \
-             JOIN attribute_values term_value ON term_value.record_id = term_record.id \
-             JOIN attributes term_attribute ON term_attribute.id = term_value.attribute_id \
-              AND term_attribute.workspace_id = ${workspace} AND term_attribute.deleted_at IS NULL{} \
-             WHERE term_record.workspace_id = ${workspace} AND term_record.deleted_at IS NULL \
-               AND term_record.blueprint_id = ANY(${}::uuid[]) \
-               AND term_value.workspace_id = ${workspace} AND term_value.active \
-               AND term_value.relationship_target_record_id IS NULL \
-               AND {}",
-            text_term_attribute(term, &parameters),
-            parameters.level(term.fields.len()),
-            text_term_value_matches(term, &parameters)
-        )
-    };
+    let matches = format!(
+        "SELECT term_value.record_id FROM records term_record \
+         JOIN attribute_values term_value ON term_value.record_id = term_record.id \
+         JOIN attributes term_attribute ON term_attribute.id = term_value.attribute_id \
+          AND term_attribute.workspace_id = ${workspace} AND term_attribute.deleted_at IS NULL{} \
+         WHERE term_record.workspace_id = ${workspace} AND term_record.deleted_at IS NULL \
+           AND term_record.blueprint_id = ANY(${}::uuid[]) \
+           AND term_value.workspace_id = ${workspace} AND term_value.active \
+           AND term_value.relationship_target_record_id IS NULL \
+           AND {}",
+        text_term_attribute(term, &parameters),
+        parameters.level(term.fields.len()),
+        text_term_value_matches(term, &parameters)
+    );
     let mut reached = "term_matches.record_id".to_owned();
     let mut joins = String::new();
     for level in (start..term.fields.len()).rev() {

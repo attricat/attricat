@@ -3,6 +3,7 @@ import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Explorer } from '../explorer/Explorer';
 import type { ExplorerSearch } from '../explorer/search';
+import { isUnavailable } from '../../api/queryRetries';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { savedViewOptions } from './queryOptions';
 import { LoadingState } from '../../components/LoadingState';
@@ -29,7 +30,8 @@ export const SavedExplorer = memo(function SavedExplorer({
   if (!id) return <Explorer search={search} />;
   if (view.isPending)
     return <LoadingState>{t('explorer.loadingSavedSearch')}</LoadingState>;
-  if (view.isError) return <ApiErrorAlert error={view.error} />;
+  if (!view.data || isUnavailable(view))
+    return <ApiErrorAlert error={view.error} />;
   return (
     <Explorer
       search={savedSearch ?? view.data.state}

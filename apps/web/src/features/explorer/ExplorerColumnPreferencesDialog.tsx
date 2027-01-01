@@ -1,5 +1,4 @@
 import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers';
-import { move } from '@dnd-kit/helpers';
 import { DragDropProvider } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
 import {
@@ -10,21 +9,23 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  IconButton,
   List,
   ListItem,
   ListItemText,
 } from '@mui/material';
-import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compactIconSize } from '../../components/iconSizes';
+import { droppedOrder } from '../../components/droppedOrder';
 import { LabeledIconButton } from '../../components/LabeledIconButton';
 import { ValueTypeIcon } from '../records/components/ValueTypeLabel';
 import type { AttributeValueType } from '../records/valueTypeIcons';
 import type { ExplorerColumnPreferences } from './columnPreferences';
 import { columnPreferencesListMaxHeight } from './constants';
 import { dragAnnouncementPlugins } from '../../components/dragAccessibility';
+import { liftedSx } from '../../components/dragStyles';
+import { DragHandle } from '../../components/DragHandle';
 
 type Props = {
   columns: { id: string; label: string; valueType?: AttributeValueType }[];
@@ -85,26 +86,16 @@ const SortableColumn = ({
       sx={{
         bgcolor: 'background.paper',
         borderRadius: 1,
-        boxShadow: isDragSource ? 3 : 0,
-        // Shadows barely show on dark paper, so outline the lifted row too.
-        outline: (theme) =>
-          isDragSource ? `1px solid ${theme.palette.divider}` : 'none',
-        zIndex: isDragSource ? 1 : undefined,
+        ...liftedSx(isDragSource),
       }}
     >
-      <IconButton
-        aria-label={t('explorer.dragColumn', { column: label })}
+      <DragHandle
         edge="start"
-        ref={handleRef}
-        size="small"
-        sx={{
-          cursor: isDragSource ? 'grabbing' : 'grab',
-          mr: 0.5,
-          touchAction: 'none',
-        }}
-      >
-        <GripVerticalIcon />
-      </IconButton>
+        sx={{ mr: 0.5 }}
+        dragging={isDragSource}
+        handleRef={handleRef}
+        label={t('explorer.dragColumn', { column: label })}
+      />
       <Checkbox
         checked={!hidden}
         slotProps={{
@@ -185,8 +176,7 @@ export const ExplorerColumnPreferencesDialog = ({
           <DragDropProvider
             modifiers={[RestrictToVerticalAxis]}
             onDragEnd={(event) => {
-              if (event.canceled) return;
-              const order = move(preferences.order, event);
+              const order = droppedOrder(preferences.order, event);
               if (order !== preferences.order)
                 onChange({ ...preferences, order });
             }}

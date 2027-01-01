@@ -144,4 +144,31 @@ describe('PasswordResetConfirmationPage', () => {
     ).toBeTruthy();
     expect(confirmPasswordReset).toHaveBeenCalledWith('token-1', 'secret-1!');
   });
+
+  it('accepts passwords made to match by correcting the first one', async () => {
+    vi.mocked(confirmPasswordReset).mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderPage('token-1');
+    const password = screen.getByLabelText(/^New password/);
+    const submit = screen.getByRole('button', { name: 'Reset your password' });
+    await user.type(password, 'secrt-1!');
+    await user.type(
+      screen.getByLabelText(/^Confirm new password/),
+      'secret-1!',
+    );
+    await user.click(submit);
+    expect(await screen.findByText('Passwords do not match.')).toBeTruthy();
+
+    await user.clear(password);
+    await user.type(password, 'secret-1!');
+    expect(screen.queryByText('Passwords do not match.')).toBeNull();
+    await user.click(submit);
+    expect(
+      await screen.findByText(/Your password has been reset/),
+    ).toBeTruthy();
+    expect(confirmPasswordReset).toHaveBeenLastCalledWith(
+      'token-1',
+      'secret-1!',
+    );
+  });
 });

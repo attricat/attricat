@@ -855,6 +855,71 @@ async fn a_task_that_cannot_settle_its_domain_row_is_not_dead_lettered(pool: PgP
     assert!(available_later);
 }
 
+/// A handler that reports it started and then never finishes.
+struct StuckHandler {
+    started: Arc<tokio::sync::Notify>,
+}
+
+#[async_trait::async_trait]
+impl TaskHandler for StuckHandler {
+    fn kind(&self) -> TaskKind {
+        TaskKind::RuleRunV1
+    }
+
+    async fn handle(&self, _: ClaimedTask) -> Result<TaskOutcome, TaskHandlerError> {
+        self.started.notify_one();
+        std::future::pending().await
+    }
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_shutdown_that_interrupts_a_task_spends_no_failure(pool: PgPool) {
+    let workspace_id = workspace(&pool, "tasks-shutdown").await;
+    let repository = AttricatRepository::system(pool.clone());
+    let mut transaction = pool.begin().await.unwrap();
+    let task_id = repository
+        .enqueue_task(&mut transaction, insert(workspace_id, Uuid::new_v4()))
+        .await
+        .unwrap()
+        .unwrap();
+    transaction.commit().await.unwrap();
+
+    let started = Arc::new(tokio::sync::Notify::new());
+    let (shutdown, receiver) = watch::channel(());
+    let worker = task_worker::start(
+        repository.clone(),
+        TaskHandlerRegistry::new(vec![Arc::new(StuckHandler {
+            started: started.clone(),
+        })])
+        .unwrap(),
+        TaskWorkerConfig {
+            worker_id: "task-shutdown-test".into(),
+            concurrency: 1,
+            poll_interval: Duration::from_millis(10),
+            shutdown_grace: Duration::from_millis(50),
+        },
+        receiver,
+    );
+    tokio::time::timeout(Duration::from_secs(20), started.notified())
+        .await
+        .expect("the handler did not start");
+    shutdown.send(()).unwrap();
+    worker.await.unwrap().unwrap();
+
+    // The next worker can take it at once, with its whole failure budget.
+    let task = repository
+        .claim_task_for_kinds(
+            "next-worker",
+            Duration::from_secs(30),
+            &[TaskKind::RuleRunV1],
+        )
+        .await
+        .unwrap()
+        .expect("the interrupted task is due");
+    assert_eq!(task.id, task_id);
+    assert_eq!(task.failures, 0);
+}
+
 /// An event delivery counts each handler's attempts itself, and quarantining the
 /// extension that keeps ending the process needs more than the envelope's budget.
 #[sqlx::test(migrator = "api::MIGRATOR")]

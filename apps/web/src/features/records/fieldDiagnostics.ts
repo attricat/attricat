@@ -40,6 +40,8 @@ export type FieldDiagnostics = {
   attributes?: readonly Attribute[];
   /** What the blueprint and its rules tie attributes to. */
   connections?: readonly AttributeConnection[];
+  /** The blueprint's definition source, which records further connections. */
+  definition?: string;
   /**
    * Whether fields show a saved record's resolved values, so it can be said
    * where each comes from; a form being filled in has none.

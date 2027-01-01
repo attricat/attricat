@@ -16,9 +16,10 @@ use crate::{
     extension_policy,
     extensions::{
         ActionCondition, ActionConfirmation, ActionInvocation, CellDeclaration,
-        ContributionTranslation, ContributionView, EditorDeclaration, FORM_ASSIST_CAPABILITY,
-        HostPermission, Manifest, RECORD_FIELD_NOTES_CAPABILITY, RenderingMode, SUPPORTED_HOST_API,
-        UiContributionKind, UiOutlet, valid_contribution_key,
+        ContributionPlacement, ContributionTranslation, ContributionView, EditorDeclaration,
+        FORM_ASSIST_CAPABILITY, HostPermission, InteractiveScope, Manifest,
+        RECORD_FIELD_NOTES_CAPABILITY, RenderingMode, SUPPORTED_HOST_API, UiContributionKind,
+        UiOutlet, valid_contribution_key,
     },
 };
 
@@ -28,7 +29,7 @@ use super::{AttricatRepository, RepositoryError};
 /// The most lifecycle records one page returns.
 const MAX_LIFECYCLE_PAGE: i64 = 200;
 /// `extension_grants.grant_kind` values.
-pub(super) const GRANT_KIND_CAPABILITY: &str = "capability";
+pub const GRANT_KIND_CAPABILITY: &str = "capability";
 pub const GRANT_KIND_HOST_PERMISSION: &str = "host_permission";
 const GRANT_KIND_EVENT_PUBLISH: &str = "event_publish";
 const GRANT_KIND_EVENT_SUBSCRIBE: &str = "event_subscribe";
@@ -467,6 +468,10 @@ pub struct ClientExtensionContribution {
     pub when: Option<ActionCondition>,
     pub confirm: Option<ActionConfirmation>,
     pub accepts: Vec<String>,
+    /// Where an Explorer action appears without a view listing it.
+    pub placement: Option<ContributionPlacement>,
+    /// The scope of the operation an action starts.
+    pub operation_scope: Option<InteractiveScope>,
     pub icon: Option<String>,
     pub translations: std::collections::BTreeMap<String, ContributionTranslation>,
     /// How the host draws a `cell` contribution.

@@ -11,6 +11,7 @@ import { AutoApprovalSwitch } from '../../agents/AutoApprovalSwitch';
 import { composerSurfaces } from '../../agents/constants';
 import { invalidateRecord } from '../invalidateRecord';
 import { sessionOptions } from '../../auth/queryOptions';
+import type { PrepareConversation } from '../../agents/ConversationComposer';
 import { conversationTitleFromFirstMessage } from '../../agents/conversationTitle';
 import { conversationOptions } from '../../agents/queryOptions';
 import { titlePollInterval } from '../../agents/titlePolling';
@@ -107,8 +108,12 @@ export const RecordAgentDrawer = ({
       conversationTitleFromFirstMessage(content),
       { record_id: recordId, context_id: contextId },
     );
-    if (autoApproveOnStart) await setConversationAutoApproval(created.id, true);
     return created.id;
+  };
+  // A failed attempt may have switched it on, so a retry also switches it off.
+  const prepare: PrepareConversation = async (id, { isRetry }) => {
+    if (draft && (autoApproveOnStart || isRetry))
+      await setConversationAutoApproval(id, autoApproveOnStart);
   };
   return (
     <Drawer
@@ -199,6 +204,7 @@ export const RecordAgentDrawer = ({
                 </Typography>
               }
               onStarted={onConversationChange}
+              prepareConversation={prepare}
               settings={autoApprovalSwitch}
               surface={composerSurfaces.paper}
             />

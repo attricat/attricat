@@ -277,3 +277,47 @@ async fn the_last_owner_grant_cannot_be_revoked(pool: PgPool) {
     let body: Value = response.json().await.unwrap();
     assert_eq!(body["error"]["code"], "last_workspace_owner");
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_deactivated_owner_does_not_count_as_the_last_one(pool: PgPool) {
+    let (base, _server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let workspace = BOOTSTRAP_WORKSPACE_ID.parse::<Uuid>().unwrap();
+    let (former, membership, grant) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+    sqlx::query("INSERT INTO users (id, email) VALUES ($1, 'former-owner@example.test')")
+        .bind(former)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO workspace_memberships (id, workspace_id, user_id, state) VALUES ($1, $2, $3, 'inactive')")
+        .bind(membership)
+        .bind(workspace)
+        .bind(former)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO role_grants (id, workspace_id, membership_id, role_id, scope_type, scope_target_id) VALUES ($1, $2, $3, $4, 'workspace', $2)")
+        .bind(grant)
+        .bind(workspace)
+        .bind(membership)
+        .bind(OWNER_ROLE_ID.parse::<Uuid>().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // One active owner remains whichever of these the request does.
+    let member = format!("{base}/workspace/members/{membership}");
+    let deactivated = client
+        .put(&member)
+        .json(&serde_json::json!({"state": "inactive"}))
+        .send()
+        .await
+        .unwrap();
+    assert!(deactivated.status().is_success(), "{deactivated:?}");
+    let revoked = client
+        .delete(format!("{member}/grants/{grant}"))
+        .send()
+        .await
+        .unwrap();
+    assert!(revoked.status().is_success(), "{revoked:?}");
+}

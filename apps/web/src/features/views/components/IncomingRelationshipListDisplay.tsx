@@ -1,7 +1,7 @@
 import { navigationRoutes } from '../../../components/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Stack } from '@mui/material';
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlusIcon } from 'lucide-react';
 import { NewTabIcon } from '../../../components/NewTabIcon';
@@ -20,13 +20,13 @@ import {
   type IncomingRelationshipListNode,
 } from '../schemas';
 import { useLinkedCreatable } from '../../records/creatable';
+import { lazyComponent } from '../../../components/lazyComponent';
 
 // Loaded on demand: the table reaches the record editors, which use the view
 // registry this display is registered in.
-const IncomingRelationshipTable = lazy(() =>
-  import('./IncomingRelationshipTable').then(
-    ({ IncomingRelationshipTable }) => ({ default: IncomingRelationshipTable }),
-  ),
+const IncomingRelationshipTable = lazyComponent(
+  () => import('./IncomingRelationshipTable'),
+  'IncomingRelationshipTable',
 );
 
 /**

@@ -25,6 +25,7 @@ use super::{
     AppState,
     auth::ScopedRepository,
     error::ApiError,
+    extension_exports::installed_manifest,
     extractors::{ApiJson, ApiPath},
 };
 use crate::{
@@ -106,11 +107,6 @@ impl From<IssuedWebhookEndpoint> for IssuedEndpointResponse {
 pub(super) struct CreateEndpointRequest {
     webhook: String,
     endpoint: String,
-}
-
-fn installed_manifest(value: &serde_json::Value) -> Result<Manifest, ApiError> {
-    serde::Deserialize::deserialize(value)
-        .map_err(|_| ApiError::invalid_input("installed extension manifest is invalid".into()))
 }
 
 fn declared_webhook<'a>(manifest: &'a Manifest, webhook: &str) -> Option<&'a Webhook> {

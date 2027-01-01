@@ -202,6 +202,8 @@ pub enum RepositoryError {
     DefaultContextProtected,
     #[error("a context cannot be its own descendant")]
     ContextCycle,
+    #[error("a context cannot move in a workspace with more than {max} records")]
+    ContextMoveTooLarge { max: usize },
     #[error("a context with descendants, active values or active extension runs cannot be deleted")]
     ContextInUse,
     #[error("the workspace's last owner cannot be removed; transfer ownership first")]
@@ -439,14 +441,8 @@ pub enum RepositoryError {
     InvalidRecordBatch(String),
     #[error("record {0} already exists")]
     RecordIdTaken(Uuid),
-    #[error("{0}")]
-    CsvUnreadable(super::record_imports::CsvProblem),
-    #[error("the search finds more than {max} records; narrow it to export them")]
-    CsvExportTooLarge { max: usize },
-    #[error("invalid record import: {0}")]
-    InvalidRecordImport(String),
-    #[error("the import is {0}, so it cannot do that now")]
-    RecordImportState(attricat_domain::model::RecordImportStatus),
+    #[error("the search finds more than {max} records; narrow it first")]
+    ExtensionRunSearchTooLarge { max: usize },
     #[error(
         "a copy of a {blueprint_code} record leaves out unique key values that the record schema requires: {}; create the record instead",
         .attributes.join(", ")
@@ -695,6 +691,8 @@ pub enum RepositoryError {
     InvalidDomainEvent(#[from] crate::domain_events::EventContractError),
     #[error("publication context is not an enabled channel")]
     PublicationChannelDisabled,
+    #[error("a revision with more than {max} records cannot be published at once")]
+    BulkPublishTooLarge { max: usize },
     #[error("an authenticated user is required to publish a record")]
     PublicationActorRequired,
     #[error("requested token permissions are not available to the current user")]
@@ -709,6 +707,10 @@ pub enum RepositoryError {
 
 /// PostgreSQL's `deadlock_detected`.
 const DEADLOCK_DETECTED: &str = "40P01";
+/// PostgreSQL's `character_not_in_repertoire`, for a NUL in a text value.
+const CHARACTER_NOT_IN_REPERTOIRE: &str = "22021";
+/// PostgreSQL's `untranslatable_character`, for a NUL inside a JSON value.
+const UNTRANSLATABLE_CHARACTER: &str = "22P05";
 
 impl RepositoryError {
     /// Whether the database aborted this transaction to break a deadlock, so
@@ -721,6 +723,16 @@ impl RepositoryError {
             Self::RecordBatchOperationFailed { source, .. } => source.is_deadlock(),
             _ => false,
         }
+    }
+
+    /// Whether the database refused text holding a character it cannot store.
+    /// Rust strings are valid UTF-8, so that is always a NUL.
+    pub(super) fn is_unstorable_text(&self) -> bool {
+        matches!(self, Self::Database(sqlx::Error::Database(error))
+        if matches!(
+            error.code().as_deref(),
+            Some(CHARACTER_NOT_IN_REPERTOIRE | UNTRANSLATABLE_CHARACTER)
+        ))
     }
 
     pub fn invalid_blueprint_definition(error: impl std::fmt::Display) -> Self {

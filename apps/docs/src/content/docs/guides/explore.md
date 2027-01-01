@@ -146,7 +146,7 @@ The **Actions** menu works on the selection:
 
 - **Send to agent conversation** sends the records to an [agent conversation](/guides/agents/) with instructions.
 - **Create saved search** saves a search that matches exactly these records.
-- **Export to CSV** saves the selected records as a file that import reads.
+- **Export to CSV** saves the selected records as a file that [import](/guides/csv-import-export/) reads.
 - **Delete N records** deletes them after you confirm, if you may delete records. Either all are deleted or none: when one cannot be deleted, the dialog says why.
 - Installed extensions can add their own bulk actions.
 
@@ -154,7 +154,7 @@ A relationship field's **Advanced selection…** opens the Explorer in a new tab
 
 ## Extension actions and runs
 
-An extension can offer an action, such as generating documents, from a record preview, from a row's menu, or for the current selection. These actions always use saved data. If you have unsaved edits for a selected record in the same browser tab, the dialog tells you and links to the editor so you can save first.
+An extension can offer an action, such as generating documents, from a record preview, from a row's menu, from the **Actions** menu, or for the current selection. These actions always use saved data. If you have unsaved edits for a selected record in the same browser tab, the dialog tells you and links to the editor so you can save first.
 
 Starting the action creates a run in the background. You can close the dialog or leave the page; the run continues and you are notified when it finishes. Open **Profile → Extension runs** to follow your runs, cancel one that is still in progress, and download its results. The status shows whether the run finished; the extension reports separately how many records succeeded, failed, or were skipped.
 

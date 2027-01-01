@@ -24,6 +24,10 @@ const CHANNEL_SELECT: &str = "SELECT c.context_id, a.code AS context_code, c.ena
 /// JSON-schema errors reported per record and channel.
 const MAX_SCHEMA_VIOLATIONS: usize = 10;
 const MAX_REQUIRED_RULE_CODES: usize = 32;
+/// The most records one bulk publication covers. It locks them all and checks
+/// and publishes them in one transaction, so that either all or none of them
+/// are published.
+pub const MAX_BULK_PUBLISH_RECORDS: usize = 20_000;
 
 /// One predicate a channel requires before publication.
 struct GateCheck {
@@ -200,6 +204,10 @@ pub(crate) struct RetainedPublication {
 /// The batch memo slot of an existing record's revision, when it had no
 /// publications as the batch began.
 pub(super) const UNPUBLISHED_RECORD_REVISION_MEMO: &str = "unpublished_record_revision";
+
+/// Events one statement writes when a context change unpublishes every record
+/// of a channel; a channel can hold any number of records.
+const UNPUBLISH_EVENT_BATCH: usize = 1_000;
 
 impl AttricatRepository {
     pub async fn list_publication_channels(
@@ -491,9 +499,9 @@ impl AttricatRepository {
                     .await?,
             );
         }
-        for status in &statuses {
-            self.enqueue_event(
-                &mut tx,
+        let events = statuses
+            .iter()
+            .map(|status| {
                 self.publication_event(
                     RECORD_PUBLISHED_V1,
                     record_id,
@@ -501,10 +509,10 @@ impl AttricatRepository {
                     status.published_at,
                     status.published_by_user_id,
                     None,
-                ),
-            )
-            .await?;
-        }
+                )
+            })
+            .collect();
+        self.enqueue_events(&mut tx, events).await?;
         self.commit_mutation(tx).await?;
         Ok(statuses)
     }
@@ -530,13 +538,19 @@ impl AttricatRepository {
         }
         super::record_commands::lock_record_writes(&mut tx, workspace_id, false).await?;
         let record_ids: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT id FROM records WHERE workspace_id = $1 AND blueprint_id = $2 AND blueprint_version = $3 AND deleted_at IS NULL ORDER BY id FOR UPDATE",
+            "SELECT id FROM records WHERE workspace_id = $1 AND blueprint_id = $2 AND blueprint_version = $3 AND deleted_at IS NULL ORDER BY id LIMIT $4 FOR UPDATE",
         )
         .bind(workspace_id)
         .bind(blueprint_id)
         .bind(blueprint_version)
+        .bind(MAX_BULK_PUBLISH_RECORDS as i64 + 1)
         .fetch_all(&mut *tx)
         .await?;
+        if record_ids.len() > MAX_BULK_PUBLISH_RECORDS {
+            return Err(RepositoryError::BulkPublishTooLarge {
+                max: MAX_BULK_PUBLISH_RECORDS,
+            });
+        }
         let channel_ids: Vec<Uuid> = match context_id {
             Some(context_id) => vec![context_id],
             None => sqlx::query_scalar(
@@ -842,9 +856,9 @@ impl AttricatRepository {
         .bind(reason)
         .fetch_all(&mut **tx)
         .await?;
-        for context_id in contexts {
-            self.enqueue_event(
-                tx,
+        let events = contexts
+            .into_iter()
+            .map(|context_id| {
                 self.publication_event(
                     RECORD_UNPUBLISHED_V1,
                     record_id,
@@ -852,11 +866,10 @@ impl AttricatRepository {
                     None,
                     None,
                     Some(reason),
-                ),
-            )
-            .await?;
-        }
-        Ok(())
+                )
+            })
+            .collect();
+        self.enqueue_events(tx, events).await
     }
 
     /// Drops a deleted record's publications and reports the deletion to every
@@ -907,19 +920,21 @@ impl AttricatRepository {
         .bind(UNPUBLISHED_CONTEXT_CHANGED)
         .fetch_all(&mut **tx)
         .await?;
-        for record_id in records {
-            self.enqueue_event(
-                tx,
-                self.publication_event(
-                    RECORD_UNPUBLISHED_V1,
-                    record_id,
-                    context_id,
-                    None,
-                    None,
-                    Some(UNPUBLISHED_CONTEXT_CHANGED),
-                ),
-            )
-            .await?;
+        for records in records.chunks(UNPUBLISH_EVENT_BATCH) {
+            let events = records
+                .iter()
+                .map(|&record_id| {
+                    self.publication_event(
+                        RECORD_UNPUBLISHED_V1,
+                        record_id,
+                        context_id,
+                        None,
+                        None,
+                        Some(UNPUBLISHED_CONTEXT_CHANGED),
+                    )
+                })
+                .collect();
+            self.enqueue_events(tx, events).await?;
         }
         Ok(())
     }

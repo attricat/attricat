@@ -335,6 +335,26 @@ describe('WorkflowDetailPage', () => {
     expect(screen.queryByText('Enter a valid record ID.')).toBeNull();
   });
 
+  it('stays open when refreshing its revisions fails', async () => {
+    vi.mocked(currentSession).mockResolvedValue({
+      capabilities: { workflows_manage: true, workflows_read: true },
+    } as Awaited<ReturnType<typeof currentSession>>);
+    vi.mocked(listWorkflowRevisions)
+      .mockResolvedValueOnce([workflow])
+      .mockRejectedValue(new Error('Connection lost'));
+    vi.mocked(listWorkflowRuns).mockResolvedValue({
+      next_cursor: null,
+      items: [run],
+    });
+    const client = renderPage();
+    await screen.findByRole('heading', { name: 'Example workflow' });
+    await client.invalidateQueries({ queryKey: workflowQueryKeys.all() });
+    expect(await screen.findByText('Connection lost')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Example workflow' }),
+    ).toBeTruthy();
+  });
+
   it('invalidates lifecycle and replay diagnostics after management actions', async () => {
     vi.mocked(currentSession).mockResolvedValue({
       capabilities: { workflows_manage: true, workflows_read: true },

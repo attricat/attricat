@@ -754,50 +754,6 @@ async fn start_configured_server(
     (format!("http://{address}/api"), server)
 }
 
-/// Import tasks [`run_import_tasks`] runs before deciding the queue will not
-/// drain.
-const MAX_IMPORT_TASKS: usize = 100;
-
-/// Runs queued record-import tasks as the worker would until none is left,
-/// and returns the statements they issued. Each task must complete; a queue
-/// that still has tasks after [`MAX_IMPORT_TASKS`] fails the test.
-pub async fn run_import_tasks(pool: &PgPool) -> u64 {
-    use api::{
-        record_import_worker::RecordImportTaskHandler,
-        round_trips,
-        task_queue::TaskKind,
-        task_worker::{TaskHandler, TaskOutcome},
-    };
-    let repository = AttricatRepository::system(pool.clone());
-    let handler = RecordImportTaskHandler::new(repository.clone());
-    let mut statements = 0;
-    for _ in 0..MAX_IMPORT_TASKS {
-        let Some(task) = repository
-            .claim_task_for_kinds(
-                "record-import-test",
-                std::time::Duration::from_secs(30),
-                &[TaskKind::RecordImportV1],
-            )
-            .await
-            .unwrap()
-        else {
-            return statements;
-        };
-        let (outcome, count) = round_trips::measure("test:record_import", async {
-            let outcome = handler.handle(task.clone()).await.unwrap();
-            (outcome, round_trips::current_round_trips().unwrap())
-        })
-        .await;
-        assert!(matches!(outcome, TaskOutcome::Complete));
-        statements += count;
-        repository
-            .complete_task(task.id, &task.lease_owner, task.lease_token)
-            .await
-            .unwrap();
-    }
-    panic!("import tasks were still queued after {MAX_IMPORT_TASKS} of them");
-}
-
 pub fn authenticated_client() -> Client {
     let mut headers = HeaderMap::new();
     headers.insert(

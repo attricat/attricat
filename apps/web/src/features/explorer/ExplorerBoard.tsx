@@ -5,21 +5,13 @@ import {
   useDraggable,
   useDroppable,
 } from '@dnd-kit/react';
-import {
-  Box,
-  Chip,
-  IconButton,
-  Paper,
-  Typography,
-  useTheme,
-} from '@mui/material';
+import { Box, Chip, Paper, Typography, useTheme } from '@mui/material';
 import {
   keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { GripVerticalIcon } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
@@ -55,6 +47,7 @@ import {
 } from './constants';
 import { RecordDisplayCell, type OpenRecordPanel } from './ExplorerTableCells';
 import { limitedSearch } from './limitedSearch';
+import { DragHandle } from '../../components/DragHandle';
 
 /** The column of records whose grouping field has no value. */
 const unsetGroup = 'unset' as const;
@@ -112,25 +105,21 @@ const BoardCard = memo(function BoardCard({
       variant="outlined"
     >
       {draggable && (
-        <IconButton
-          aria-label={t('explorer.board.dragCard', {
+        <DragHandle
+          sx={{
+            // Lines the grip up with the first line of the label.
+            my: -0.75,
+          }}
+          dragging={isDragSource}
+          handleRef={handleRef}
+          label={t('explorer.board.dragCard', {
             record: contextDisplayLabel(
               record.display,
               record.id,
               contextCodes,
             ),
           })}
-          ref={handleRef}
-          size="small"
-          sx={{
-            cursor: isDragSource ? 'grabbing' : 'grab',
-            // Lines the grip up with the first line of the label.
-            my: -0.75,
-            touchAction: 'none',
-          }}
-        >
-          <GripVerticalIcon />
-        </IconButton>
+        />
       )}
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
         <RecordDisplayCell

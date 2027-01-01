@@ -750,15 +750,10 @@ fn action(a: RawAction) -> Result<Action, WorkflowError> {
     }
 }
 
-/// Whether a record event's payload facts name at least one of `attributes`.
-/// An empty filter always matches. Facts exist only for values that actually
-/// changed, so an unchanged write never satisfies a filter.
-pub fn changed_attributes_match(attributes: &[String], payload: &Value) -> bool {
-    changed_facts_match(attributes, &[], payload)
-}
 /// Whether one payload fact both names one of `attributes` and has one of
 /// `change_kinds`. An empty list does not constrain its field, and two empty
-/// lists always match.
+/// lists always match. Facts exist only for values that actually changed, so an
+/// unchanged write never satisfies a filter.
 pub fn changed_facts_match(
     attributes: &[String],
     change_kinds: &[String],

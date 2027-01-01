@@ -8899,7 +8899,7 @@
     "/saved-views": {
       "get": {
         "tags": [
-          "Search and CSV"
+          "Search"
         ],
         "summary": "List saved searches",
         "description": "Optional `q` narrows the list.",
@@ -8941,7 +8941,7 @@
       },
       "post": {
         "tags": [
-          "Search and CSV"
+          "Search"
         ],
         "summary": "Save a search",
         "description": "Takes `kind` (`explorer_search`), `name`, optional `description`, `visibility` (`private` or `workspace`), and `state`.\n\nState is at most 32 KiB and uses the Explorer URL keys: `blueprint`, `version`, `allVersions`, `query`, `context`, `locked`, `sort`, `attributeFilters`, `relationshipFacets`, `browseBy`, `exportStatus`, `systemTags`, and `dataQuality`.",
@@ -8983,7 +8983,7 @@
     "/saved-views/{saved_view_id}": {
       "get": {
         "tags": [
-          "Search and CSV"
+          "Search"
         ],
         "summary": "Read a saved search",
         "description": "Your own, or one shared with the workspace.",
@@ -9026,7 +9026,7 @@
       },
       "put": {
         "tags": [
-          "Search and CSV"
+          "Search"
         ],
         "summary": "Update your saved search",
         "operationId": "put_saved_views_saved_view_id",
@@ -9078,7 +9078,7 @@
       },
       "delete": {
         "tags": [
-          "Search and CSV"
+          "Search"
         ],
         "summary": "Delete your saved search",
         "operationId": "delete_saved_views_saved_view_id",
@@ -9115,7 +9115,7 @@
     "/view-state-links": {
       "post": {
         "tags": [
-          "Search and CSV"
+          "Search"
         ],
         "summary": "Create a shareable snapshot of a search",
         "operationId": "post_view_state_links",
@@ -9156,7 +9156,7 @@
     "/view-state-links/{link_id}": {
       "get": {
         "tags": [
-          "Search and CSV"
+          "Search"
         ],
         "summary": "Read a shareable snapshot",
         "operationId": "get_view_state_links_link_id",
@@ -11897,7 +11897,7 @@
             }
           },
           "200": {
-            "description": "Acknowledges many open findings; returns how many it acknowledged.\nHow many findings a request acknowledged.",
+            "description": "How many findings a request acknowledged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13666,6 +13666,7 @@
           "Contexts and publication"
         ],
         "summary": "Publish a revision's records to a channel",
+        "description": "A revision with more than 20,000 records returns `422 bulk_publish_too_large`.",
         "operationId": "post_blueprints_blueprint_id_versions_version_record_publications",
         "parameters": [
           {
@@ -13731,6 +13732,7 @@
           "Contexts and publication"
         ],
         "summary": "Publish a revision's records to every channel",
+        "description": "A revision with more than 20,000 records returns `422 bulk_publish_too_large`.",
         "operationId": "post_blueprints_blueprint_id_versions_version_record_publications_publish_all",
         "parameters": [
           {
@@ -14339,7 +14341,7 @@
           "Contexts and publication"
         ],
         "summary": "Update a context",
-        "description": "The default context cannot be changed (`422 default_context_protected`), and a context cannot become its own descendant (`422 context_cycle`).",
+        "description": "The default context cannot be changed (`422 default_context_protected`), and a context cannot become its own descendant (`422 context_cycle`). A workspace with more than 5,000 records cannot move a context to another parent (`422 context_move_too_large`).",
         "operationId": "put_contexts_context_id",
         "parameters": [
           {
@@ -14692,7 +14694,7 @@
     "/records/search": {
       "post": {
         "tags": [
-          "Search and CSV"
+          "Search"
         ],
         "summary": "Search records",
         "description": "```json\n{\n  \"blueprint\": { \"code\": \"product\", \"version\": 3 },\n  \"query\": \"colors.name:red linen\",\n  \"filters\": [{ \"field\": \"price\", \"operator\": \"lt\", \"value\": 50 }],\n  \"relationship_tree_facets\": [{\n    \"source_relationship_field\": \"categories\",\n    \"hierarchy_field\": \"parent\",\n    \"context_id\": \"00000000-0000-4000-8000-000000000001\",\n    \"selected_target_ids\": [\"e8b7a8d3-c954-4c0f-b658-0f686ba466a3\"]\n  }],\n  \"system_tags\": [\"needs-review\"],\n  \"export_status\": { \"extension_id\": \"acme.shopify\", \"connection\": \"shop-eu\", \"status\": \"rejected\" },\n  \"data_quality\": \"open\",\n  \"context_code\": \"PL\",\n  \"sort\": { \"field\": \"title\", \"direction\": \"asc\" },\n  \"page\": { \"size\": 50, \"cursor\": null }\n}\n```\n\n- Omit `blueprint.version` to search all published revisions.\n- `query` uses the [search syntax](/guides/search-syntax/).\n- `source_relationship_field` can be a relationship path of up to three hops, such as `model.brand`. Each hop needs a single target blueprint and `cardinality: one`, and resolves in the facet's context with its own context fallback. The children endpoint accepts the same paths.\n- A `relationship_tree_facets` item without `source_relationship_field` filters the searched blueprint by its own `hierarchy_field`: a record matches when it is a selected node or one of its descendants. The children endpoint accepts the same omission to list the blueprint's own tree, counting each node and everything below it.\n- `export_status` keeps records with that export status at one extension's connection, or its default destination when `connection` is omitted. `status` is `pending`, `synced`, `rejected`, `retrying`, `uncertain`, or `withdrawn`. It combines with the other filters like any of them, with no limit on how many records have the status.\n- `data_quality` keeps records by their unresolved rule findings: `open` (at least one open finding), `acknowledged` (unresolved findings, all acknowledged), or `clean` (none). It requires `rules.read`; without it the request returns `403 data_quality_filter_forbidden`.\n- Filter operators are `eq`, `contains`, `starts_with`, `gt`, `gte`, `lt`, `lte`, and `is_set`, whose `value` is `true` or `false`. `field` can be a relationship path of up to three hops.\n- `relationship_filters` (`[{\"field\", \"selected_target_ids\"}]`) keeps records that reach the selected targets through `field`, a relationship path of up to three hops. `field` can also be the code of an [`owned_records`](/reference/blueprint/#owned-records) attribute, such as `lines`: a record then matches when one of its owned records links to a selected record through any relationship except the one back to the owner. With `\"match\": \"all\"`, each selected record may be on a different owned record.\n- A filter, sort or `relationship_filters` path may pass through a relationship to several blueprints. The segment after it is looked up on every target. At least one must declare it, and all that do must agree on its value type and, for a relationship the path continues through, on its targets. Otherwise the request returns `422 relationship_path_type_conflict`. Records linked to a blueprint without the segment have no value there. Blueprint responses list a table column's path in `table_path_attributes`, with `declared_on` naming the blueprints that have its last attribute when not all of them do.\n- `outdated: true` keeps records pinned to an older published blueprint revision.\n- `page.size` defaults to 20 and can be at most `RECORD_MAX_PAGE_SIZE` (100 by default).\n- `context_code` (default `default`) is the context in which filters, sorting, and `table_values` are resolved, inheriting from parent contexts per attribute. `query` matches values in every context.\n- `sort.field` must be a scalar column in the blueprint's table view, `blueprint_version`, `system_tag:<tag>`, or `publication_status` (with `sort.context_code` naming a channel). `system_tag:<tag>` sorts records that carry the tag apart from the rest, by record ID within each group.\n- `system_tags` (at most 20) keeps records that carry every listed tag, including [Core tags](/reference/api/#system-tags) such as `attricat.needs_attention`.\n- Responses contain `items`, `next_cursor`, `result_version_scope`, and, for each item, `system_tags` and `table_values`. Pass `next_cursor` back as `page.cursor` with the same sort.\n- For a relationship-path column with `link: true`, an item also has `table_links`: for that column's path, a list of `{id, value}`, each value with the ID of the record it was read from. Items without such values leave `table_links` out.\n- For columns with a [`suffix`](/builders/views/#units-in-table-columns), an item also has `suffix_values`: the value of each suffix path that has one for the caller, keyed by path, resolved in `context_code`. A column shows its first listed path's value after each number. Items without such values leave `suffix_values` out.\n- `include_total` returns a first-page total in `total_count`, capped at 500; `total_count_capped` says when the cap was reached.\n- `include_blueprint: false` leaves `blueprint` out of the response, for later pages when you kept the first page's.\n- `include_previews: false` leaves out each item's `preview` and `related` records, unless a table column uses an extension renderer. `display` and `table_values` are always returned.",
@@ -14724,397 +14726,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecordSearchResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/records/export": {
-      "post": {
-        "tags": [
-          "Search and CSV"
-        ],
-        "summary": "Export records as CSV",
-        "description": "Takes a search body and returns every record it finds as `text/csv` that imports back. `separator` is `,` (default), `;` or a tab (`%09`). More than 50,000 records returns `422 csv_export_too_large`. The [CSV import and export guide](/guides/csv-import-export/) describes the file format.",
-        "operationId": "post_records_export",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "separator",
-            "schema": {
-              "default": null,
-              "$ref": "#/components/schemas/CsvSeparator"
-            },
-            "style": "form",
-            "description": "The column separator: `,` (the default), `;` or a tab."
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SearchRecordsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "default": {
-            "description": "The envelope of every failed API response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "The content, with its own media type.",
-            "content": {
-              "*/*": {}
-            }
-          }
-        }
-      }
-    },
-    "/record-imports": {
-      "get": {
-        "tags": [
-          "Search and CSV"
-        ],
-        "summary": "List your imports",
-        "description": "Your recent imports, optionally for one `blueprint`. Imports are visible only to you.",
-        "operationId": "get_record_imports",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "blueprint",
-            "schema": {
-              "type": "string",
-              "default": null
-            },
-            "style": "form",
-            "description": "The code of the blueprint."
-          }
-        ],
-        "responses": {
-          "default": {
-            "description": "The envelope of every failed API response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordImportList"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Search and CSV"
-        ],
-        "summary": "Upload a CSV file to import",
-        "description": "`?blueprint=product&file_name=products.csv`, with the file as the body (up to 10 MB). Returns the file's `columns` and a `suggested_mapping`. Files that cannot be read return `422` with a `csv_*` code, such as `csv_not_utf8`.\n\nImports need `records.write`, run with your permissions, and are visible only to you. The [CSV import and export guide](/guides/csv-import-export/) describes the file format.",
-        "operationId": "post_record_imports",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "blueprint",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "style": "form",
-            "description": "The code of the blueprint."
-          },
-          {
-            "in": "query",
-            "name": "file_name",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "style": "form",
-            "description": "The name of the uploaded file."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "text/csv": {
-              "schema": {
-                "type": "string",
-                "format": "binary"
-              }
-            }
-          }
-        },
-        "responses": {
-          "default": {
-            "description": "The envelope of every failed API response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "A CSV import and its progress.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordImport"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/record-imports/{import_id}": {
-      "get": {
-        "tags": [
-          "Search and CSV"
-        ],
-        "summary": "Read one of your imports",
-        "description": "With its progress and issues.",
-        "operationId": "get_record_imports_import_id",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "import_id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "style": "simple",
-            "description": "The ID of the import."
-          }
-        ],
-        "responses": {
-          "default": {
-            "description": "The envelope of every failed API response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "A CSV import and its progress.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordImport"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/record-import-options": {
-      "get": {
-        "tags": [
-          "Search and CSV"
-        ],
-        "summary": "List what an import mapping may use",
-        "description": "The attributes, contexts and unique keys a mapping into the blueprint `blueprint` names may use.",
-        "operationId": "get_record_import_options",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "blueprint",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "style": "form",
-            "description": "The code of the blueprint."
-          }
-        ],
-        "responses": {
-          "default": {
-            "description": "The envelope of every failed API response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "What a mapping into a blueprint may use.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordImportOptions"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/record-imports/{import_id}/preview": {
-      "post": {
-        "tags": [
-          "Search and CSV"
-        ],
-        "summary": "Check an import's rows",
-        "description": "`{\"mapping\": {\"columns\": [{\"column\": 0, \"attribute_code\": \"sku\"}], \"update_key\": \"sku\"}}` checks every row in the background, writing nothing. Read the import until `status` is `previewed`; `preview` then counts the rows that create, update or fail, and `issues` lists problems by `row` and `column`.",
-        "operationId": "post_record_imports_import_id_preview",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "import_id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "style": "simple",
-            "description": "The ID of the import."
-          }
-        ],
-        "requestBody": {
-          "description": "Starts checking every row with a mapping.",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PreviewRecordImportRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "default": {
-            "description": "The envelope of every failed API response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A CSV import and its progress.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordImport"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/record-imports/{import_id}/start": {
-      "post": {
-        "tags": [
-          "Search and CSV"
-        ],
-        "summary": "Import the checked rows",
-        "description": "Imports the checked rows in the background, skipping rows with problems, until `status` is `completed` or `failed`.",
-        "operationId": "post_record_imports_import_id_start",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "import_id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "style": "simple",
-            "description": "The ID of the import."
-          }
-        ],
-        "responses": {
-          "default": {
-            "description": "The envelope of every failed API response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A CSV import and its progress.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordImport"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/record-imports/{import_id}/cancel": {
-      "post": {
-        "tags": [
-          "Search and CSV"
-        ],
-        "summary": "Stop an import",
-        "operationId": "post_record_imports_import_id_cancel",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "import_id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "style": "simple",
-            "description": "The ID of the import."
-          }
-        ],
-        "responses": {
-          "default": {
-            "description": "The envelope of every failed API response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "A CSV import and its progress.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordImport"
                 }
               }
             }
@@ -15349,7 +14960,7 @@
     "/records/facets/relationship-tree/children": {
       "post": {
         "tags": [
-          "Search and CSV"
+          "Search"
         ],
         "summary": "List a relationship facet's children",
         "description": "One page of a relationship facet's children, with counts. It accepts the same relationship paths as a search's `relationship_tree_facets`.",
@@ -15391,7 +15002,7 @@
     "/records/facets/system-tags": {
       "post": {
         "tags": [
-          "Search and CSV"
+          "Search"
         ],
         "summary": "List the system tags records carry",
         "description": "Lists the system tags a blueprint's live records carry, with how many records have each, the most used first:\n\n```json\n{ \"blueprint\": { \"code\": \"product\" }, \"prefix\": \"needs\", \"limit\": 50 }\n```\n\n```json\n{ \"items\": [{ \"tag\": \"needs-review\", \"count\": 12 }], \"truncated\": false }\n```\n\n- Omit `blueprint.version` to count records of every revision.\n- `prefix` keeps tags that start with it, ignoring case.\n- `limit` is 1 to 100 (default 50). `truncated` is `true` when more tags match.\n- `attricat.sample` is never listed; records show it as the sample badge.\n- The facet reads every record of the blueprint, so call it when someone opens a tag picker rather than with every search. When `truncated` is `false` the answer holds every tag, so filter it yourself as the person types; the same goes for a complete answer to a shorter prefix.",
@@ -20153,6 +19764,7 @@
           "blueprint_in_use",
           "blueprint_revision_unchanged",
           "bootstrap_workspace_protected",
+          "bulk_publish_too_large",
           "catalog_reset_not_confirmed",
           "cli_login_denied",
           "cli_login_expired",
@@ -20162,20 +19774,8 @@
           "conflict",
           "context_cycle",
           "context_in_use",
+          "context_move_too_large",
           "csrf_failed",
-          "csv_duplicate_key",
-          "csv_empty",
-          "csv_export_too_large",
-          "csv_malformed",
-          "csv_not_utf8",
-          "csv_row_empty",
-          "csv_row_too_long",
-          "csv_target_ambiguous",
-          "csv_target_lookup_too_large",
-          "csv_target_not_found",
-          "csv_too_many_columns",
-          "csv_too_many_rows",
-          "csv_value_invalid",
           "current_password_incorrect",
           "data_quality_filter_forbidden",
           "default_context_only",
@@ -20195,6 +19795,7 @@
           "extension_destination_mismatch",
           "extension_destination_unapproved",
           "extension_input_file_unavailable",
+          "extension_run_search_too_large",
           "file_attribute_readonly",
           "file_cardinality_exceeded",
           "file_count_exceeded",
@@ -20294,7 +19895,6 @@
           "record_blueprint_current",
           "record_check_failed",
           "record_id_taken",
-          "record_import_state_conflict",
           "record_limit_reached",
           "record_locked",
           "record_schema_mismatch",
@@ -21671,6 +21271,17 @@
               "type": "string"
             }
           },
+          "operation_scope": {
+            "description": "What the operation an action starts runs on: the selected records, a\nblueprint, or a search.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InteractiveScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "icon": {
             "type": [
               "string",
@@ -21999,6 +21610,26 @@
         "additionalProperties": false,
         "required": [
           "message"
+        ]
+      },
+      "InteractiveScope": {
+        "description": "What an interactive run may reach, besides what its initiator may do.",
+        "oneOf": [
+          {
+            "description": "The records selected when the run starts.",
+            "type": "string",
+            "const": "selection"
+          },
+          {
+            "description": "One blueprint revision: the run selects nothing, cannot read records,\nand may only create or upsert records of that revision.",
+            "type": "string",
+            "const": "blueprint"
+          },
+          {
+            "description": "Every record a search found when the run started, of one blueprint.\nThe run only reads them, through `blueprint-records`.",
+            "type": "string",
+            "const": "search"
+          }
         ]
       },
       "ContributionTranslation": {
@@ -22993,11 +22624,23 @@
             "format": "uuid"
           },
           "record_ids": {
+            "description": "The selected records; empty for an operation that takes none.",
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             }
+          },
+          "search": {
+            "description": "The search whose results an operation of scope `search` runs on. The\nserver runs it as the caller; it must name the selection's blueprint.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchRecordsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -23006,6 +22649,293 @@
           "blueprint_version",
           "record_ids"
         ]
+      },
+      "SearchRecordsRequest": {
+        "type": "object",
+        "properties": {
+          "blueprint": {
+            "$ref": "#/components/schemas/SearchBlueprint"
+          },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchFilter"
+            }
+          },
+          "relationship_filters": {
+            "description": "Filters source records by targets reached through one to three relationship hops.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelationshipFilter"
+            }
+          },
+          "system_tags": {
+            "description": "All requested tags must be present. System tags are outside blueprint data.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "export_status": {
+            "description": "Restrict results to records with this export status at one export\nextension's destination.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportStatusFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_quality": {
+            "description": "Restrict results by their unresolved rule findings. Requires\n`rules.read`.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataQualityFilter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "outdated": {
+            "description": "Restrict results to records pinned to an older published blueprint revision.",
+            "type": "boolean",
+            "default": false
+          },
+          "relationship_tree_facets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelationshipTreeFacetRequest"
+            }
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchSort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context_code": {
+            "description": "Context whose values filters, sorting and table values resolve, with each\nattribute's context fallback. Defaults to `default`.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "include_total": {
+            "description": "Include a bounded result count. Clients should request this only for the first page.",
+            "type": "boolean",
+            "default": false
+          },
+          "include_blueprint": {
+            "description": "`false` omits `blueprint` from the response, for later pages of a\nclient that kept the first page's.",
+            "type": "boolean",
+            "default": true
+          },
+          "include_previews": {
+            "description": "`false` omits each item's `preview` and `related` records unless a\ntable column uses an extension renderer, whose cell context carries\nthem. Table values and display labels are always returned.",
+            "type": "boolean",
+            "default": true
+          },
+          "page": {
+            "$ref": "#/components/schemas/SearchPage"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "blueprint"
+        ]
+      },
+      "SearchBlueprint": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "code"
+        ]
+      },
+      "SearchFilter": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string"
+          },
+          "value": {}
+        },
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "operator",
+          "value"
+        ]
+      },
+      "RelationshipFilter": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "selected_target_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "default": []
+          },
+          "match": {
+            "description": "A [`crate::states::RelationshipMatch`] code; `any` when omitted. Kept\nas text so an unknown mode is reported with its own error code.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "field"
+        ]
+      },
+      "ExportStatusFilter": {
+        "description": "Records whose export to `extension_id` (and `connection`, or its default\ndestination) has `status`.",
+        "type": "object",
+        "properties": {
+          "extension_id": {
+            "type": "string"
+          },
+          "connection": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "extension_id",
+          "status"
+        ]
+      },
+      "DataQualityFilter": {
+        "type": "string",
+        "enum": [
+          "open",
+          "acknowledged",
+          "clean"
+        ]
+      },
+      "RelationshipTreeFacetRequest": {
+        "type": "object",
+        "properties": {
+          "source_relationship_field": {
+            "description": "Relationship whose targets form the tree, or a dotted path of up to\nthree relationships, such as `model.brand`, whose last targets do;\neach hop of a path needs a single target blueprint and\n`cardinality: one`. Omit it to facet the searched blueprint by its\nown `hierarchy_field`: a record then matches when it is a selected\nnode or one of its descendants.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "hierarchy_field": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "context_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "selected_target_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "context_id"
+        ]
+      },
+      "SearchSort": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "context_code": {
+            "description": "Required when sorting publication status; identifies the selected channel.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "direction"
+        ]
+      },
+      "SearchPage": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "StartRunResponse": {
         "type": "object",
@@ -24692,21 +24622,6 @@
             "description": "The initiator lost access to the workspace while the run was queued.",
             "type": "string",
             "const": "access_revoked"
-          }
-        ]
-      },
-      "InteractiveScope": {
-        "description": "What an interactive run may reach, besides what its initiator may do.",
-        "oneOf": [
-          {
-            "description": "The records selected when the run starts.",
-            "type": "string",
-            "const": "selection"
-          },
-          {
-            "description": "One blueprint revision: the run selects nothing, cannot read records,\nand may only create or upsert records of that revision.",
-            "type": "string",
-            "const": "blueprint"
           }
         ]
       },
@@ -33196,7 +33111,7 @@
         "additionalProperties": false
       },
       "AcknowledgedFindings": {
-        "description": "Acknowledges many open findings; returns how many it acknowledged.\nHow many findings a request acknowledged.",
+        "description": "How many findings a request acknowledged.",
         "type": "object",
         "properties": {
           "acknowledged": {
@@ -35501,293 +35416,6 @@
           "items"
         ]
       },
-      "SearchRecordsRequest": {
-        "type": "object",
-        "properties": {
-          "blueprint": {
-            "$ref": "#/components/schemas/SearchBlueprint"
-          },
-          "query": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "filters": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SearchFilter"
-            }
-          },
-          "relationship_filters": {
-            "description": "Filters source records by targets reached through one to three relationship hops.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RelationshipFilter"
-            }
-          },
-          "system_tags": {
-            "description": "All requested tags must be present. System tags are outside blueprint data.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "default": []
-          },
-          "export_status": {
-            "description": "Restrict results to records with this export status at one export\nextension's destination.",
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ExportStatusFilter"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "data_quality": {
-            "description": "Restrict results by their unresolved rule findings. Requires\n`rules.read`.",
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/DataQualityFilter"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "outdated": {
-            "description": "Restrict results to records pinned to an older published blueprint revision.",
-            "type": "boolean",
-            "default": false
-          },
-          "relationship_tree_facets": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RelationshipTreeFacetRequest"
-            }
-          },
-          "sort": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SearchSort"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "context_code": {
-            "description": "Context whose values filters, sorting and table values resolve, with each\nattribute's context fallback. Defaults to `default`.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "include_total": {
-            "description": "Include a bounded result count. Clients should request this only for the first page.",
-            "type": "boolean",
-            "default": false
-          },
-          "include_blueprint": {
-            "description": "`false` omits `blueprint` from the response, for later pages of a\nclient that kept the first page's.",
-            "type": "boolean",
-            "default": true
-          },
-          "include_previews": {
-            "description": "`false` omits each item's `preview` and `related` records unless a\ntable column uses an extension renderer, whose cell context carries\nthem. Table values and display labels are always returned.",
-            "type": "boolean",
-            "default": true
-          },
-          "page": {
-            "$ref": "#/components/schemas/SearchPage"
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "blueprint"
-        ]
-      },
-      "SearchBlueprint": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "version": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64"
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "code"
-        ]
-      },
-      "SearchFilter": {
-        "type": "object",
-        "properties": {
-          "field": {
-            "type": "string"
-          },
-          "operator": {
-            "type": "string"
-          },
-          "value": {}
-        },
-        "additionalProperties": false,
-        "required": [
-          "field",
-          "operator",
-          "value"
-        ]
-      },
-      "RelationshipFilter": {
-        "type": "object",
-        "properties": {
-          "field": {
-            "type": "string"
-          },
-          "selected_target_ids": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "default": []
-          },
-          "match": {
-            "description": "A [`crate::states::RelationshipMatch`] code; `any` when omitted. Kept\nas text so an unknown mode is reported with its own error code.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "field"
-        ]
-      },
-      "ExportStatusFilter": {
-        "description": "Records whose export to `extension_id` (and `connection`, or its default\ndestination) has `status`.",
-        "type": "object",
-        "properties": {
-          "extension_id": {
-            "type": "string"
-          },
-          "connection": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "status": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "extension_id",
-          "status"
-        ]
-      },
-      "DataQualityFilter": {
-        "type": "string",
-        "enum": [
-          "open",
-          "acknowledged",
-          "clean"
-        ]
-      },
-      "RelationshipTreeFacetRequest": {
-        "type": "object",
-        "properties": {
-          "source_relationship_field": {
-            "description": "Relationship whose targets form the tree, or a dotted path of up to\nthree relationships, such as `model.brand`, whose last targets do;\neach hop of a path needs a single target blueprint and\n`cardinality: one`. Omit it to facet the searched blueprint by its\nown `hierarchy_field`: a record then matches when it is a selected\nnode or one of its descendants.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "hierarchy_field": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "context_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "selected_target_ids": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "default": []
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "context_id"
-        ]
-      },
-      "SearchSort": {
-        "type": "object",
-        "properties": {
-          "field": {
-            "type": "string"
-          },
-          "direction": {
-            "type": "string"
-          },
-          "context_code": {
-            "description": "Required when sorting publication status; identifies the selected channel.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "field",
-          "direction"
-        ]
-      },
-      "SearchPage": {
-        "type": "object",
-        "properties": {
-          "size": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "uint32",
-            "minimum": 0
-          },
-          "cursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
       "RecordSearchResponse": {
         "type": "object",
         "properties": {
@@ -36021,535 +35649,6 @@
               "kind"
             ]
           }
-        ]
-      },
-      "RecordExportQuery": {
-        "type": "object",
-        "properties": {
-          "separator": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CsvSeparator"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          }
-        },
-        "additionalProperties": false
-      },
-      "CsvSeparator": {
-        "type": "string",
-        "enum": [
-          ",",
-          ";",
-          "\t"
-        ]
-      },
-      "RecordImportListQuery": {
-        "type": "object",
-        "properties": {
-          "blueprint": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          }
-        },
-        "additionalProperties": false
-      },
-      "RecordImportList": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RecordImport"
-            }
-          }
-        },
-        "required": [
-          "items"
-        ]
-      },
-      "RecordImport": {
-        "description": "A CSV import and its progress.",
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "blueprint_code": {
-            "type": "string"
-          },
-          "file_name": {
-            "type": "string"
-          },
-          "separator": {
-            "$ref": "#/components/schemas/CsvSeparator"
-          },
-          "row_count": {
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0
-          },
-          "status": {
-            "$ref": "#/components/schemas/RecordImportStatus"
-          },
-          "columns": {
-            "description": "The columns of the file, with samples while the file is kept.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RecordImportFileColumn"
-            }
-          },
-          "mapping": {
-            "description": "The mapping of the latest preview, which the import uses.",
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecordImportMapping"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "suggested_mapping": {
-            "description": "Suggested from the headers when the file was uploaded.",
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecordImportMapping"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "preview": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecordImportPreview"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "phase": {
-            "description": "The phase the progress, counts and issues describe.",
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecordImportPhase"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "processed_rows": {
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0
-          },
-          "created_count": {
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0
-          },
-          "updated_count": {
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0
-          },
-          "failed_count": {
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0
-          },
-          "issues": {
-            "description": "At most [`MAX_RECORD_IMPORT_ISSUES`], in row order.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RecordImportIssue"
-            }
-          },
-          "failure": {
-            "description": "Why the import stopped, when it failed as a whole.",
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecordImportFailure"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "started_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "completed_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "blueprint_code",
-          "file_name",
-          "separator",
-          "row_count",
-          "status",
-          "columns",
-          "processed_rows",
-          "created_count",
-          "updated_count",
-          "failed_count",
-          "issues",
-          "created_at",
-          "updated_at"
-        ]
-      },
-      "RecordImportStatus": {
-        "type": "string",
-        "enum": [
-          "uploaded",
-          "previewing",
-          "previewed",
-          "queued",
-          "running",
-          "completed",
-          "failed",
-          "cancelled"
-        ]
-      },
-      "RecordImportFileColumn": {
-        "description": "A column of an uploaded file.",
-        "type": "object",
-        "properties": {
-          "column": {
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0
-          },
-          "header": {
-            "type": "string"
-          },
-          "samples": {
-            "description": "The first non-empty values, for recognizing the column.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "column",
-          "header",
-          "samples"
-        ]
-      },
-      "RecordImportMapping": {
-        "description": "How a file's columns become record values. Columns left out are ignored.",
-        "type": "object",
-        "properties": {
-          "columns": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RecordImportColumn"
-            }
-          },
-          "update_key": {
-            "description": "A unique key of the blueprint: a row whose key matches an existing\nrecord updates that record instead of creating another one.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "columns"
-        ]
-      },
-      "RecordImportColumn": {
-        "description": "One column of the file written to one attribute in one context.",
-        "type": "object",
-        "properties": {
-          "column": {
-            "description": "The column's position in the file, from 0.",
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0
-          },
-          "attribute_code": {
-            "type": "string"
-          },
-          "context_code": {
-            "description": "The context the value is written in; the default context when absent.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "relationship_match": {
-            "description": "For a relationship, how its cells name their targets.",
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RelationshipMatch"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "column",
-          "attribute_code"
-        ]
-      },
-      "RelationshipMatch": {
-        "type": "string",
-        "enum": [
-          "label",
-          "key"
-        ]
-      },
-      "RecordImportPreview": {
-        "description": "What a finished preview found.",
-        "type": "object",
-        "properties": {
-          "create_count": {
-            "description": "Rows that would create a record.",
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0
-          },
-          "update_count": {
-            "description": "Rows that would update the record their key matches.",
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0
-          },
-          "invalid_count": {
-            "description": "Rows with at least one issue, which the import would skip.",
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "create_count",
-          "update_count",
-          "invalid_count"
-        ]
-      },
-      "RecordImportPhase": {
-        "type": "string",
-        "enum": [
-          "preview",
-          "import"
-        ]
-      },
-      "RecordImportIssue": {
-        "description": "One problem with one row, and the column it is about when known.",
-        "type": "object",
-        "properties": {
-          "row": {
-            "description": "The row's number as a spreadsheet shows it: the header is row 1.",
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0
-          },
-          "column": {
-            "description": "The column's position in the file, from 0.",
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "uint",
-            "minimum": 0
-          },
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "details": {}
-        },
-        "required": [
-          "row",
-          "code",
-          "message"
-        ]
-      },
-      "RecordImportFailure": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ]
-      },
-      "UploadQuery": {
-        "type": "object",
-        "properties": {
-          "blueprint": {
-            "type": "string"
-          },
-          "file_name": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "blueprint",
-          "file_name"
-        ]
-      },
-      "OptionsQuery": {
-        "type": "object",
-        "properties": {
-          "blueprint": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "blueprint"
-        ]
-      },
-      "RecordImportOptions": {
-        "description": "What a mapping into a blueprint may use.",
-        "type": "object",
-        "properties": {
-          "blueprint_code": {
-            "type": "string"
-          },
-          "attributes": {
-            "description": "The attributes a column can fill, in blueprint order.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RecordImportAttributeOption"
-            }
-          },
-          "contexts": {
-            "description": "Context codes a column of a contextual attribute may name; the\ndefault context first.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "unique_keys": {
-            "description": "Unique keys that can match rows to the records they update.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RecordImportKeyOption"
-            }
-          }
-        },
-        "required": [
-          "blueprint_code",
-          "attributes",
-          "contexts",
-          "unique_keys"
-        ]
-      },
-      "RecordImportAttributeOption": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "description": "The author's name, which may hold lexicon references.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "value_type": {
-            "$ref": "#/components/schemas/ValueType"
-          },
-          "contextual": {
-            "description": "Whether contexts other than the default have values of their own.",
-            "type": "boolean"
-          },
-          "relationship_matches": {
-            "description": "How a relationship's targets can be named; empty for other types.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RelationshipMatch"
-            }
-          }
-        },
-        "required": [
-          "code",
-          "value_type",
-          "contextual",
-          "relationship_matches"
-        ]
-      },
-      "RecordImportKeyOption": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "attributes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "code",
-          "attributes"
-        ]
-      },
-      "PreviewRecordImportRequest": {
-        "description": "Starts checking every row with a mapping.",
-        "type": "object",
-        "properties": {
-          "mapping": {
-            "$ref": "#/components/schemas/RecordImportMapping"
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "mapping"
         ]
       },
       "RecordLabelsRequest": {
@@ -40844,8 +39943,8 @@
       "description": "Create, read, change and delete records, with their values, relationships, history, statuses and comments."
     },
     {
-      "name": "Search and CSV",
-      "description": "Search records, read the facets a search offers, save searches, and move records in and out as CSV."
+      "name": "Search",
+      "description": "Search records, read the facets a search offers, and save searches."
     },
     {
       "name": "Files",

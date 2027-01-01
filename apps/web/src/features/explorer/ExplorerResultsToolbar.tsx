@@ -2,7 +2,7 @@ import { Box, Typography } from '@mui/material';
 import { Columns3CogIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { RecordItem, RecordSearchScope } from '../records/api';
+import type { RecordItem } from '../records/api';
 import { lexiconCountNoun } from '../lexicon/lexicon';
 import { maximumAgentSelection } from './constants';
 import { ExplorerSelectionActionsMenu } from './ExplorerSelectionActionsMenu';
@@ -23,11 +23,7 @@ type Props = {
   onDeleteSelection?: () => void;
   onSaveSelectionAsSearch: () => void;
   onSendSelection: () => void;
-  /** A search for exactly the selected records, to save them as CSV. */
-  selectionExportScope?: RecordSearchScope;
   onOpenColumnPreferences: () => void;
-  /** Extension actions, shown beside the column preferences. */
-  extensionActions?: ReactNode;
   /** Extension actions for the selection, items of its actions menu. */
   selectionExtensionActions?: ReactNode;
 };
@@ -43,9 +39,7 @@ export const ExplorerResultsToolbar = ({
   onDeleteSelection,
   onSaveSelectionAsSearch,
   onSendSelection,
-  selectionExportScope,
   onOpenColumnPreferences,
-  extensionActions,
   selectionExtensionActions,
 }: Props) => {
   const { t } = useTranslation();
@@ -116,7 +110,6 @@ export const ExplorerResultsToolbar = ({
       >
         {selecting && (
           <ExplorerSelectionActionsMenu
-            exportScope={selectionExportScope}
             extensionActions={selectionExtensionActions}
             onDelete={onDeleteSelection}
             selectedCount={selectedItems.length}
@@ -124,7 +117,6 @@ export const ExplorerResultsToolbar = ({
             onSendToAgent={onSendSelection}
           />
         )}
-        {extensionActions}
         <LabeledIconButton
           label={t('explorer.columnPreferences')}
 

@@ -30,7 +30,6 @@ themselves, which are the originals as they were uploaded.
 | `records/publications.jsonl` | Which records are published to which channel, when and by whom. |
 | `history/values.jsonl` | Earlier values of record attributes, kept for the workspace's history period. |
 | `history/status_transitions.jsonl` | Status changes of records. |
-| `csv/<code>/<code>-0001.csv` | The records of each blueprint in the CSV format Attricat imports, in files of at most {{csv_rows}} records. |
 | `files.jsonl` | Every stored file: ID, path in this archive, name, media type, size and SHA-256 digest. |
 | `files/<file id>/<name>` | The stored files. |
 
@@ -80,19 +79,12 @@ Each line of `records/<code>.jsonl` is one record:
 - `blueprint_version` is the revision the record follows; its definition is
   `blueprints/<code>/<version>.yaml`.
 
-## Bringing the data back into Attricat
+## Using the data elsewhere
 
-1. Create the contexts in `workspace/contexts.jsonl`.
-2. Publish each blueprint from the YAML of its latest revision in
-   `blueprints/`, targets of relationships first.
-3. Import `csv/<code>/*.csv` for each blueprint on the Explorer's **Import**
-   page, targets of relationships first. The CSV files name relationship
-   targets by their key or label, as the import expects.
-
-The CSV files carry the current values of attributes the latest blueprint
-revision defines. Files, comments, history, publication state, saved views and
-record IDs are not imported this way; they are in the other files for
-reference and for other systems.
+Attricat has no import of a whole archive. The blueprints in `blueprints/`
+publish into another workspace as they are, targets of relationships first,
+once it has the contexts in `workspace/contexts.jsonl`. The records are for
+other systems, or for a script that writes them through Attricat's API.
 
 ## Consistency
 
